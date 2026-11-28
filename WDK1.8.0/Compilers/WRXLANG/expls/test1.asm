@@ -4,6 +4,8 @@ UNSIGNED:
  DB 0
 SIGNED:
  DB 1
+i:
+ DB 0
 
 __main:
  PUSHB
@@ -13,86 +15,118 @@ __main:
  PUSH R0
  STD 0x01
  JZ endif_39
- STD 3
+ STD 6
  SSP
- STD 0x0A
+ STD 0x02
+ PUSHD
+ STD 0x00
+ LD R2
+ STD 3
+ SBW
+ POPD
  LD R2
  STD 2
  SBW
- STD 0x14
+ STD 0x04
+ PUSHD
+ STD 0x00
  LD R2
- STD 3
+ STD 5
  SBW
- STD 0x1E
+ POPD
  LD R2
  STD 4
  SBW
- STD 0x28
+ STD 0x08
  PUSHD
  STD 0x00
- LD R0
- STD 2
- ADD R0
- SBP
- PUSHD
+ LD R2
+ STD 7
+ SBW
  POPD
- OUT P1
- POPD
+ LD R2
+ STD 6
+ SBW
+ STD i::8
  OUT P0
- POPD
- OUT P2
- STD 0x00
+ STD i::0
+ OUT P1
+ IN P2
+ SHL 1
  LD R0
  STD 2
  ADD R0
+ LD R1
  SBP
  PUSHD
- JP @+14
- DB "NUM 0: %d\n",0
- STD (@-12) >> 8
+ STD 0x49
+ IDC
+ INCR
+ STL R1
+ SBP
  PUSHD
- STD (@-15) & 0xFF
+ JP @+15
+ DB "NUM 0: %wu\n",0
+ STD (@-13) >> 8
+ PUSHD
+ STD (@-16) & 0xFF
  PUSHD
  CALL print
  LD R0
- STD -3
+ STD -4
  SSP
  STL R0
  STD 0x01
+ SHL 1
  LD R0
  STD 2
  ADD R0
+ LD R1
  SBP
  PUSHD
- JP @+14
- DB "NUM 1: %d\n",0
- STD (@-12) >> 8
+ STD 0x49
+ IDC
+ INCR
+ STL R1
+ SBP
  PUSHD
- STD (@-15) & 0xFF
+ JP @+15
+ DB "NUM 1: %wu\n",0
+ STD (@-13) >> 8
+ PUSHD
+ STD (@-16) & 0xFF
  PUSHD
  CALL print
  LD R0
- STD -3
+ STD -4
  SSP
  STL R0
  STD 0x02
+ SHL 1
  LD R0
  STD 2
  ADD R0
+ LD R1
  SBP
  PUSHD
- JP @+14
- DB "NUM 2: %d\n",0
- STD (@-12) >> 8
+ STD 0x49
+ IDC
+ INCR
+ STL R1
+ SBP
  PUSHD
- STD (@-15) & 0xFF
+ JP @+15
+ DB "NUM 2: %wu\n",0
+ STD (@-13) >> 8
+ PUSHD
+ STD (@-16) & 0xFF
  PUSHD
  CALL print
  LD R0
- STD -3
+ STD -4
  SSP
  STL R0
- STD -3
+ STD -6
  SSP
 endif_39:
  JP __end
@@ -1196,31 +1230,11 @@ else_32:
  SBW
  STD 2
  SSP
- STD 6
- SBP
- PUSHD
  STD 7
  SBP
  LD R0
  STD 6
  ADD R0
- JC @+10
- LD R0
- POPD
- POP R1
- ADD R1
- PUSHD
- STL R0
- JP @+12
- LD R0
- STD 0x80
- IDC
- POPD
- INCR
- POP R1
- ADD R1
- PUSHD
- STL R0
  LD R1
  STD 1
  ADD R1
@@ -1389,31 +1403,11 @@ else_34:
  SBW
  STD 2
  SSP
- STD 11
- SBP
- PUSHD
  STD 12
  SBP
  LD R0
  STD 6
  ADD R0
- JC @+10
- LD R0
- POPD
- POP R1
- ADD R1
- PUSHD
- STL R0
- JP @+12
- LD R0
- STD 0x80
- IDC
- POPD
- INCR
- POP R1
- ADD R1
- PUSHD
- STL R0
  LD R1
  STD 1
  ADD R1
@@ -1690,4 +1684,4 @@ _wrx_div:
 
 __end:
 
-The file 'test1.hex' was compiled successfully with 6821 bytes!
+The file 'test1.hex' was compiled successfully with 6804 bytes!

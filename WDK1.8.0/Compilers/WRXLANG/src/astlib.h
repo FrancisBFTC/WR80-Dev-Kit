@@ -64,8 +64,9 @@ char* function = NULL;
 bool word_decl = false;
 bool word_attr = false;
 bool is_param = false;
-//bool indirect_call_context = false;
+
 int pointer_read_width = 1;
+bool force_byte_index = false;
 
 typedef enum {
     WIDTH_BYTE = 1,
@@ -1104,6 +1105,7 @@ AST *parse_primary() {
 	    
 		// Variável normal ou acesso indexado.
 		int var = find_vars(name);
+		Scope *array_scope = scope_var;
 		
 		if (var == -1) {
 		    if(find_function(name) == -1){
@@ -1118,7 +1120,7 @@ AST *parse_primary() {
 		if(match(TOK_LBRACKET)) {
 		
 		    // Somente vetores podem utilizar [].
-		    if(var == -1 || !scope_var->var[var].is_array) {
+		    if(var == -1 || !array_scope->var[var].is_array) {
 		        set_error(ERR_UNEXPECTED_TOKEN);
 		        return NULL;
 		    }
@@ -1135,7 +1137,7 @@ AST *parse_primary() {
 		        return NULL;
 		
 		    // Recupera o tipo do elemento.
-		    VarType element_type = scope_var->var[var].type;
+		    VarType element_type = array_scope->var[var].type;
 		
 		    // WORD utiliza índice multiplicado por dois.
 		    AST *offset = index;
@@ -2447,6 +2449,7 @@ void gen_move(AST *node, int bit, OperandType type, OperandType reg){
 
 
 void gen_shift(AST *node, bool is_assign, int rx, int type){
+	//ExprWidth left_width = force_byte_index ? WIDTH_BYTE : infer_eval_width(node->left);
 	ExprWidth left_width = infer_eval_width(node->left);
     ExprWidth right_width = infer_node_width(node->right);
 
@@ -2504,9 +2507,9 @@ void gen_shift(AST *node, bool is_assign, int rx, int type){
 			shift_vec[sht_count] = shift_aux;	
 		}
     	
-		if(expression_width == WIDTH_BYTE)
-			EMIT_CODE(" %s %d\r\n", math_operation[type], shift);
-	    else{
+		if(expression_width == WIDTH_BYTE){
+			EMIT_CODE(" %s %d\r\n", math_operation[type], shift);	
+		}else{
 	    	for(int i = 0; i <= sht_count; i++){
 		    	// Rrx preserva temporariamente o byte baixo.
 		    	shift = shift_vec[i];
@@ -2564,6 +2567,7 @@ void gen_shift(AST *node, bool is_assign, int rx, int type){
 		GenContext previous_context = save_gen_context();
 		
 		expression_width = infer_eval_width(node->left);
+		//expression_width = left_width;
 		gen(node->left, is_assign, rx);
 		EMIT_CODE(" PUSHD\r\n");
 		
@@ -3099,6 +3103,7 @@ void read_local_pointer_byte(){
 	EMIT_CODE(" SBP\r\n");
 }
 
+/*
 void read_local_pointer_word(int rx){
 	EMIT_CODE(" LD R%d\r\n", ++rx);
 	rx_idc_config(rx);
@@ -3109,6 +3114,21 @@ void read_local_pointer_word(int rx){
 	EMIT_CODE(" STL R%d\r\n", rx--);
 	EMIT_CODE(" SBP\r\n");
 }
+*/
+
+
+void read_local_pointer_word(int rx){
+    EMIT_CODE(" LD R%d\r\n", ++rx);
+    EMIT_CODE(" SBP\r\n");
+    EMIT_CODE(" PUSHD\r\n");
+	
+	rx_idc_config(rx);
+	
+    EMIT_CODE(" INCR\r\n");
+    EMIT_CODE(" STL R%d\r\n", rx--);
+    EMIT_CODE(" SBP\r\n");
+}
+
 
 void read_param_pointer_byte(){
 	EMIT_CODE(" ABP\r\n");
@@ -3456,6 +3476,7 @@ int gen_io_pointer(AST *node, bool is_assign, int rx){
      bool previous_word_decl = word_decl;
 	 bool previous_word_attr = word_attr;
 	 int previous_pointer_read_width = pointer_read_width;
+	 bool previous_force_byte_index = force_byte_index;
 
 	// O acesso indexado determina sua própria largura.
 	if(node->value == TYPE_BYTE)
@@ -3463,6 +3484,9 @@ int gen_io_pointer(AST *node, bool is_assign, int rx){
 	else if(node->value == TYPE_WORD)
 	    pointer_read_width = 2;
      
+    int access_pointer_width = pointer_read_width;
+	ExprWidth previous_expression_width = expression_width;
+	
      if(node->right->ident){
         var = find_vars(node->right->ident);
         if(var == -1){
@@ -3525,13 +3549,22 @@ int gen_io_pointer(AST *node, bool is_assign, int rx){
 			}
      }
    	
+   	
    	if(!isLocalAddr){
-   		ExprWidth previous_expression_width = expression_width;
+   		//ExprWidth previous_expression_width = expression_width;
 		expression_width = WIDTH_WORD;
 		gen(node->right, false, rx);
 		expression_width = previous_expression_width;	
 	}else{
-		gen(node->right, false, rx);
+	    expression_width = WIDTH_BYTE;
+	    pointer_read_width = 1;
+		force_byte_index = true;
+		
+	    gen(node->right, false, rx);
+	
+		force_byte_index = previous_force_byte_index;
+	    expression_width = previous_expression_width;
+	    pointer_read_width = access_pointer_width;
 	}
 	
    	 if((isGlobal || isWord) && !isLocalAddr){
@@ -3614,7 +3647,7 @@ int gen_io_address(AST *node, bool is_assign, int rx){
 			read_address_ident(node->right);
 		}else{
 			word_decl = false;
-			if(scope_var->var[var].is_array)
+			if(scope_var->var[var].is_array && scope_var->var[var].type == TYPE_BYTE)
         		offset++;
 			read_local_address(offset); // +1
 		}
@@ -4694,16 +4727,8 @@ int gen_stmt(Stmt *s) {
 			    else if(symbol->scope == LOCAL) {
 			
 			        has_ssp = true;
-			
-			        // Vetores locais: reserva todos os elementos.
-			        // Vetores locais
-					if(s->is_array) {
 					
-					    // Por enquanto, implementa somente BYTE.
-					    if(s->vtype != TYPE_BYTE) {
-					        set_error(ERR_UNEXPECTED_TOKEN);
-					        return 0;
-					    }
+					if(s->is_array) {
 					
 					    // Reserva o espaço completo do vetor.
 					    EMIT_CODE(" STD %d\r\n SSP\r\n", total_size);
@@ -4715,22 +4740,67 @@ int gen_stmt(Stmt *s) {
 					
 					        for(int i = 0; i < s->array_size; i++) {
 					
-					            // Avalia o elemento ou utiliza zero
-					            // para os elementos não inicializados.
-					            if(i < s->array_count) {
+					            if(s->vtype == TYPE_BYTE) {
 					
-					                if(!gen(s->array_values[i], false, 0))
-					                    return 0;
+					                // ---------------------------------
+					                // Inicialização BYTE (mantida)
+					                // ---------------------------------
+					
+					                if(i < s->array_count) {
+					
+					                    if(!gen(s->array_values[i], false, 0))
+					                        return 0;
+					
+					                } else {
+					                    EMIT_CODE(" STD 0\r\n");
+					                }
+					
+					                write_local_byte(symbol->addr + i + 1);
 					
 					            } else {
-					                EMIT_CODE(" STD 0\r\n");
-					            }
 					
-					            // Grava diretamente no endereço local.
-					            write_local_byte(symbol->addr + i + 1);
+					                // ---------------------------------
+					                // Inicialização WORD
+					                // ---------------------------------
+					
+					                ExprWidth previous_width = expression_width;
+					                bool previous_word_decl = word_decl;
+					                bool previous_word_attr = word_attr;
+					
+					                expression_width = WIDTH_WORD;
+					                word_decl = true;
+					                word_attr = false;
+					
+					                if(i < s->array_count) {
+					
+					                    AST *value = s->array_values[i];
+					
+					                    if(!gen(value, false, 0))
+					                        return 0;
+					
+					                    // BYTE precisa ser estendido para WORD.
+					                    if(infer_node_width(value) == WIDTH_BYTE)
+					                        gen_zero_extend_word(ctx.RX);
+					
+					                } else {
+					
+					                    // Elemento não inicializado = 0x0000.
+					                    EMIT_CODE(" STD 0\r\n");
+					                    gen_zero_extend_word(ctx.RX);
+					                }
+					
+					                // Cada elemento WORD ocupa dois offsets.
+					                write_local_word(symbol->addr + (i * 2) + 1);
+					
+					                expression_width = previous_width;
+					                word_decl = previous_word_decl;
+					                word_attr = previous_word_attr;
+					            }
 					        }
 					    }
-					}else if(type != NODE_STRING) {
+					}
+
+					else if(type != NODE_STRING) {
 			
 			            EMIT_CODE(" STD %d\r\n SSP\r\n", s->vtype);
 			            current_scope->allocs += s->vtype;
