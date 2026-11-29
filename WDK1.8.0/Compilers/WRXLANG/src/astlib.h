@@ -2450,7 +2450,8 @@ void gen_move(AST *node, int bit, OperandType type, OperandType reg){
 
 void gen_shift(AST *node, bool is_assign, int rx, int type){
 	//ExprWidth left_width = force_byte_index ? WIDTH_BYTE : infer_eval_width(node->left);
-	ExprWidth left_width = infer_eval_width(node->left);
+	//ExprWidth left_width = infer_eval_width(node->left);
+	ExprWidth left_width = (expression_width == WIDTH_WORD) ? WIDTH_WORD : infer_eval_width(node->left);
     ExprWidth right_width = infer_node_width(node->right);
 
     int max_shift = (left_width == WIDTH_WORD) ? 15 : 7;
@@ -2566,8 +2567,8 @@ void gen_shift(AST *node, bool is_assign, int rx, int type){
 	}else{
 		GenContext previous_context = save_gen_context();
 		
-		expression_width = infer_eval_width(node->left);
-		//expression_width = left_width;
+		//expression_width = infer_eval_width(node->left);
+		expression_width = left_width;
 		gen(node->left, is_assign, rx);
 		EMIT_CODE(" PUSHD\r\n");
 		
@@ -2613,6 +2614,7 @@ void gen_shift(AST *node, bool is_assign, int rx, int type){
 		}else{
 			EMIT_CODE(" JZ @+11\r\n");
 	    	EMIT_CODE(" LD R%d\r\n", rx++);
+	    	rx_idc_config(rx - 1);
 	    	EMIT_CODE(" DECR\r\n");
 	    	EMIT_CODE(" POPD\r\n");
 	    	EMIT_CODE(" %s 1\r\n", math_operation[type]);
@@ -3218,27 +3220,12 @@ int gen_io_write(AST *node, bool is_assign, int rx){
 	ExprWidth previous_expression_width = expression_width;
 	int previous_pointer_read_width = pointer_read_width;
 
-/*
-	ExprWidth rhs_width = infer_eval_width(node->right);
-	
-	bool rhs_is_direct_pointer_word =
-	    target_word && node->right->type == NODE_POINTER;
-	
-	if(rhs_is_direct_pointer_word)
-	    rhs_width = WIDTH_WORD;
-	
-	expression_width = rhs_width;
-	pointer_read_width = 1;
-	
-	infer_pointer_reads(node->right, expression_width);
-*/
-
 	// Define primeiro o contexto de leitura do ponteiro.
 	pointer_read_width = target_word ? 2 : 1;
 	
 	// Calcula a largura inicial da expressão.
 	ExprWidth rhs_width = infer_eval_width(node->right);
-	
+
 	// Propaga a largura do destino para os ponteiros
 	// existentes dentro da expressão.
 	infer_pointer_reads(
@@ -3248,6 +3235,16 @@ int gen_io_write(AST *node, bool is_assign, int rx){
 	
 	// Recalcula depois da inferência dos ponteiros.
 	rhs_width = infer_eval_width(node->right);
+	
+	// Deslocamentos destinados a WORD precisam ser
+	// avaliados em WORD, mesmo que o primeiro operando
+	// seja BYTE.
+	bool is_word_shift = (target_word &&
+	   (node->right->type == NODE_SHT_LEFT ||
+	    node->right->type == NODE_SHT_RIGHT));
+	    
+	if(is_word_shift)
+		rhs_width = WIDTH_WORD;
 	
 	expression_width = rhs_width;
 	
@@ -3300,22 +3297,13 @@ int gen_io_write(AST *node, bool is_assign, int rx){
 					is_param = false;	
 				}
 			}
-			
-			/*
-			optimizer(node->right, false);
-	        save_lresult();
-	        if(node->left->type == NODE_NUM)
-				expression_width = WIDTH_WORD;
-	        gen(node->left, true, rx);
-	        */
 	        
 			optimizer(node->right, false);
 			
 			// Se o destino for WORD e o resultado for BYTE,
 			// realiza a extensão antes de preservar o resultado.
-			if(target_word &&
-			   infer_node_width(node->right) == WIDTH_BYTE){
-			
+			if(target_word && !is_word_shift &&
+			   infer_node_width(node->right) == WIDTH_BYTE){ // rhs_width == WIDTH_BYTE
 			    gen_zero_extend_word(ctx.RX);
 			}
 			
@@ -3343,8 +3331,8 @@ int gen_io_write(AST *node, bool is_assign, int rx){
             
             if(is_assign){
             	optimizer(node->right, false);
-            	if(target_word &&
-				   infer_node_width(node->right) == WIDTH_BYTE){
+            	if(target_word && !is_word_shift &&
+				   infer_node_width(node->right) == WIDTH_BYTE){ // rhs_width == WIDTH_BYTE
 				
 				    gen_zero_extend_word(ctx.RX);
 				}

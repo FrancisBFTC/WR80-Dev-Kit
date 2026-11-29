@@ -14,10 +14,17 @@ while(1){
 
 include "..\..\..\Libraries\SYS8\WRX\iosys.w"
 
-byte i = 0;
 if(1){
+	word i = 0;
 	word numeros[3] = {512, 1024, 2048};
-	print("NUM 0: %wu\n", numeros[i]);
-	print("NUM 1: %wu\n", numeros[1]);
-	print("NUM 2: %wu\n", numeros[2]);
+	while(i < 3){
+		print("NUM %d: %wu\n", i, numeros[i]);
+		i = i + 1;
+	}
 }
+
+/*
+byte i = 8;
+word j = 3 << i;
+print("Shift: %wu\n", j);
+*/

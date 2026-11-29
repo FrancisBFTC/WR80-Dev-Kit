@@ -4,8 +4,6 @@ UNSIGNED:
  DB 0
 SIGNED:
  DB 1
-i:
- DB 0
 
 __main:
  PUSHB
@@ -15,11 +13,13 @@ __main:
  PUSH R0
  STD 0x01
  JZ endif_39
- STD 6
+ STD 2
  SSP
- STD 0x02
- PUSHD
  STD 0x00
+ LD R0
+ CDR
+ PUSHD
+ STL R0
  LD R2
  STD 3
  SBW
@@ -27,7 +27,9 @@ __main:
  LD R2
  STD 2
  SBW
- STD 0x04
+ STD 6
+ SSP
+ STD 0x02
  PUSHD
  STD 0x00
  LD R2
@@ -37,7 +39,7 @@ __main:
  LD R2
  STD 4
  SBW
- STD 0x08
+ STD 0x04
  PUSHD
  STD 0x00
  LD R2
@@ -47,14 +49,51 @@ __main:
  LD R2
  STD 6
  SBW
- STD i::8
- OUT P0
- STD i::0
- OUT P1
- IN P2
- SHL 1
+ STD 0x08
+ PUSHD
+ STD 0x00
+ LD R2
+ STD 9
+ SBW
+ POPD
+ LD R2
+ STD 8
+ SBW
+while_begin_40:
+ STD 0x00
+ PUSHD
+ STD 0x03
  LD R0
  STD 2
+ SBP
+ PUSHD
+ STD 3
+ SBP
+ BT R0
+ JC @+6
+ STD 1
+ JP @+3
+ CDR
+ LD R0
+ POPD
+ POP R1
+ BT R1
+ JZ @+11
+ JC @+6
+ STD 1
+ JP @+6
+ CDR
+ JP @+3
+ STL R0
+ JZ while_end_41
+ STD 2
+ SBP
+ PUSHD
+ STD 3
+ SBP
+ SHL 1
+ LD R0
+ STD 4
  ADD R0
  LD R1
  SBP
@@ -65,68 +104,60 @@ __main:
  STL R1
  SBP
  PUSHD
- JP @+15
- DB "NUM 0: %wu\n",0
- STD (@-13) >> 8
- PUSHD
- STD (@-16) & 0xFF
- PUSHD
- CALL print
- LD R0
- STD -4
- SSP
- STL R0
- STD 0x01
- SHL 1
- LD R0
  STD 2
- ADD R0
- LD R1
  SBP
  PUSHD
- STD 0x49
- IDC
- INCR
- STL R1
+ STD 3
  SBP
  PUSHD
- JP @+15
- DB "NUM 1: %wu\n",0
- STD (@-13) >> 8
+ JP @+17
+ DB "NUM %wu: %wu\n",0
+ STD (@-15) >> 8
  PUSHD
- STD (@-16) & 0xFF
+ STD (@-18) & 0xFF
  PUSHD
  CALL print
  LD R0
- STD -4
- SSP
- STL R0
- STD 0x02
- SHL 1
- LD R0
- STD 2
- ADD R0
- LD R1
- SBP
- PUSHD
- STD 0x49
- IDC
- INCR
- STL R1
- SBP
- PUSHD
- JP @+15
- DB "NUM 2: %wu\n",0
- STD (@-13) >> 8
- PUSHD
- STD (@-16) & 0xFF
- PUSHD
- CALL print
- LD R0
- STD -4
- SSP
- STL R0
  STD -6
+ SSP
+ STL R0
+ STD 0x00
+ PUSHD
+ STD 0x01
+ LD R0
+ STD 2
+ SBP
+ PUSHD
+ STD 3
+ SBP
+ ADD R0
+ JC @+10
+ LD R0
+ POPD
+ POP R1
+ ADD R1
+ PUSHD
+ STL R0
+ JP @+12
+ LD R0
+ STD 0x80
+ IDC
+ POPD
+ INCR
+ POP R1
+ ADD R1
+ PUSHD
+ STL R0
+ LD R2
+ STD 3
+ SBW
+ POPD
+ LD R2
+ STD 2
+ SBW
+ JP while_begin_40
+while_end_41:
+ STD -8
  SSP
 endif_39:
  JP __end
@@ -200,6 +231,8 @@ while_begin_0:
  SBP
  JZ @+11
  LD R1
+ STD 0x49
+ IDC
  DECR
  POPD
  SHR 1
@@ -1684,4 +1717,4 @@ _wrx_div:
 
 __end:
 
-The file 'test1.hex' was compiled successfully with 6804 bytes!
+The file 'test1.hex' was compiled successfully with 6880 bytes!
