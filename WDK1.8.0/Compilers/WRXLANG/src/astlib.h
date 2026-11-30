@@ -2449,10 +2449,17 @@ void gen_move(AST *node, int bit, OperandType type, OperandType reg){
 
 
 void gen_shift(AST *node, bool is_assign, int rx, int type){
-	//ExprWidth left_width = force_byte_index ? WIDTH_BYTE : infer_eval_width(node->left);
-	//ExprWidth left_width = infer_eval_width(node->left);
-	ExprWidth left_width = (expression_width == WIDTH_WORD) ? WIDTH_WORD : infer_eval_width(node->left);
-    ExprWidth right_width = infer_node_width(node->right);
+	//ExprWidth left_width = (expression_width == WIDTH_WORD) ? WIDTH_WORD : infer_eval_width(node->left);
+    bool force_this_shift = force_byte_index;
+	// O sinalizador vale somente para este deslocamento.
+	force_byte_index = false;
+		
+	ExprWidth left_width = force_this_shift ? WIDTH_BYTE
+		                     				: ((expression_width == WIDTH_WORD)
+		                         				? WIDTH_WORD
+		                         				: infer_eval_width(node->left));
+	
+	ExprWidth right_width = infer_node_width(node->right);
 
     int max_shift = (left_width == WIDTH_WORD) ? 15 : 7;
 
@@ -2491,6 +2498,12 @@ void gen_shift(AST *node, bool is_assign, int rx, int type){
 		
 		gen(node->left, is_assign, rx);
 		
+		// Se o resultado WORD será utilizado como BYTE,
+		// descarta o byte alto que permaneceu na pilha.
+		if(result_width == WIDTH_BYTE && left_width == WIDTH_WORD){
+		    EMIT_CODE(" POP R%d\r\n", rx);
+		}
+
 		// Se o resultado precisa ser WORD, mas o operando
 		// é BYTE, realiza a extensão antes do deslocamento.
 		if(result_width == WIDTH_WORD && left_width == WIDTH_BYTE)
@@ -3475,6 +3488,13 @@ int gen_io_pointer(AST *node, bool is_assign, int rx){
     int access_pointer_width = pointer_read_width;
 	ExprWidth previous_expression_width = expression_width;
 	
+	bool force_word_array_byte_index = 	node->value == TYPE_WORD && node->right &&
+    									node->right->type == NODE_ADD &&
+    									node->right->right &&
+										node->right->right->type == NODE_SHT_LEFT &&
+    									node->right->right->left &&
+    									infer_eval_width(node->right->right->left) == WIDTH_BYTE;
+    
      if(node->right->ident){
         var = find_vars(node->right->ident);
         if(var == -1){
@@ -3537,7 +3557,8 @@ int gen_io_pointer(AST *node, bool is_assign, int rx){
 			}
      }
    	
-   	
+   	force_byte_index = previous_force_byte_index || force_word_array_byte_index;
+    
    	if(!isLocalAddr){
    		//ExprWidth previous_expression_width = expression_width;
 		expression_width = WIDTH_WORD;
@@ -3546,14 +3567,14 @@ int gen_io_pointer(AST *node, bool is_assign, int rx){
 	}else{
 	    expression_width = WIDTH_BYTE;
 	    pointer_read_width = 1;
-		force_byte_index = true;
 		
 	    gen(node->right, false, rx);
-	
-		force_byte_index = previous_force_byte_index;
+	    
 	    expression_width = previous_expression_width;
 	    pointer_read_width = access_pointer_width;
 	}
+	
+	force_byte_index = previous_force_byte_index;
 	
    	 if((isGlobal || isWord) && !isLocalAddr){
    	 	//save_lresult();
