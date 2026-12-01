@@ -3194,24 +3194,12 @@ int gen_io_write(AST *node, bool is_assign, int rx){
     bool isGlobal = false;
     bool isWord = false;
     bool isParam = false;
+    bool isLocalAddr = false; // PRIVISORY
     is_param = false;
     int offset = 0;
 		
 	word_decl = false;
 	word_attr = false;
-	
-	/*
-	bool target_word = false;
-
-	if(node->left->type == NODE_IDENT && node->left->ident){
-	
-	    int target_var = find_vars(node->left->ident);
-	
-	    if(target_var != -1)
-	        target_word = scope_var->var[target_var].type == TYPE_WORD;
-	}
-	*/
-	
 	
 	bool target_word = false;
 	
@@ -3283,7 +3271,8 @@ int gen_io_write(AST *node, bool is_assign, int rx){
            	AST *expr = node->left;
            	while(expr->type != NODE_IDENT && expr->type != NODE_NUM){
            		if(expr->type == NODE_POINTER || expr->type == NODE_ADDRESS){
-           			expr = expr->right;
+           			isLocalAddr = expr->type == NODE_ADDRESS || isLocalAddr; // PROVISORY
+					expr = expr->right;
 					continue;	
 				}
            		expr = expr->left;
@@ -3380,7 +3369,8 @@ int gen_io_write(AST *node, bool is_assign, int rx){
         	// Se não for identificador (Pode ser expressão, número, etc)
         	bool is_pointer = node->left->type == NODE_POINTER;
 			save_lresult();
-			if(isGlobal || is_pointer){
+			//if(isGlobal || is_pointer){
+			if(isGlobal || (is_pointer && (!isLocalAddr || isParam))){ // PROVISORY
             	write_address();
 				(isWord && (word_attr || target_word))		? write_global_word()
                              				: write_global_byte();
@@ -3596,14 +3586,12 @@ int gen_io_pointer(AST *node, bool is_assign, int rx){
 			read_param_pointer_byte();	
 		}	
 	 }else{
-	 	/*
-	 	if(is_assign && !isGlobal && isWord && !isLocalAddr){
-		    write_address_opt();
-		}else
-		*/ 
 		if(isLocalAddr){
-     		(pointer_read_width == 2)	? read_local_pointer_word(rx)
-     									: read_local_pointer_byte();
+			// PROVISORY
+			if(!is_assign){
+				(pointer_read_width == 2)	? read_local_pointer_word(rx)
+     									: read_local_pointer_byte();	
+			}
 			isLocalAddr = false;
 		}else{
 			read_local_pointer_byte();	
