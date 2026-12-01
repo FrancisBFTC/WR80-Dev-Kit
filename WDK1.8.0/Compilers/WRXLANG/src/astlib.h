@@ -217,6 +217,8 @@ typedef struct AST {
     VarType *arg_types; // NOVO
 } AST;
 
+static AST *write_address_context = NULL;
+
 typedef struct {
     char *name;
     int addr;
@@ -3194,7 +3196,7 @@ int gen_io_write(AST *node, bool is_assign, int rx){
     bool isGlobal = false;
     bool isWord = false;
     bool isParam = false;
-    bool isLocalAddr = false; // PRIVISORY
+    bool isLocalAddr = false; // PROVISORY
     is_param = false;
     int offset = 0;
 		
@@ -3468,7 +3470,8 @@ int gen_io_pointer(AST *node, bool is_assign, int rx){
 	 bool previous_word_attr = word_attr;
 	 int previous_pointer_read_width = pointer_read_width;
 	 bool previous_force_byte_index = force_byte_index;
-
+	AST *write_address_node = NULL;
+	
 	// O acesso indexado determina sua própria largura.
 	if(node->value == TYPE_BYTE)
 	    pointer_read_width = 1;
@@ -3519,6 +3522,9 @@ int gen_io_pointer(AST *node, bool is_assign, int rx){
     		while(expr->type != NODE_IDENT && expr->type != NODE_NUM){
         		if(expr->type == NODE_POINTER || expr->type == NODE_ADDRESS){
            			isLocalAddr = expr->type == NODE_ADDRESS || isLocalAddr;
+           			if(expr->type == NODE_ADDRESS)
+           				write_address_node = expr;
+           				
 					expr = expr->right;
 					continue;
 				}
@@ -3558,7 +3564,17 @@ int gen_io_pointer(AST *node, bool is_assign, int rx){
 	    expression_width = WIDTH_BYTE;
 	    pointer_read_width = 1;
 		
-	    gen(node->right, false, rx);
+	    //gen(node->right, false, rx);
+	    
+	    AST *previous_write_address_context = write_address_context;
+
+		write_address_context = (is_assign)
+		    ? write_address_node
+		    : NULL;
+		
+		gen(node->right, false, rx);
+		
+		write_address_context = previous_write_address_context;
 	    
 	    expression_width = previous_expression_width;
 	    pointer_read_width = access_pointer_width;
@@ -3644,7 +3660,7 @@ int gen_io_address(AST *node, bool is_assign, int rx){
 			read_address_ident(node->right);
 		}else{
 			word_decl = false;
-			if(scope_var->var[var].is_array && scope_var->var[var].type == TYPE_BYTE)
+			if(scope_var->var[var].is_array && (node == write_address_context || scope_var->var[var].type == TYPE_BYTE))
         		offset++;
 			read_local_address(offset); // +1
 		}
