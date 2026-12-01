@@ -3957,17 +3957,16 @@ ExprWidth infer_node_width(AST *node){
         case NODE_ADDRESS:
             return WIDTH_WORD;
 
-		/*
-        case NODE_POINTER:
-            // Mantém a leitura indireta BYTE como padrão.
-            return WIDTH_BYTE;
-		*/
-		/*
-		case NODE_POINTER:
-		    return pointer_read_width == 2
-		        ? WIDTH_WORD
-		        : WIDTH_BYTE;
-        */
+		case NODE_CALL: {
+		    int func_idx = find_function(node->ident);
+		
+		    if(func_idx != -1)
+		        return functab[func_idx].ret_type == TYPE_WORD
+		            ? WIDTH_WORD
+		            : WIDTH_BYTE;
+		
+		    return WIDTH_BYTE;
+		}
         
 		case NODE_POINTER:
 		

@@ -1,0 +1,2810 @@
+ JP __main
+
+UNSIGNED:
+ DB 0
+SIGNED:
+ DB 1
+A:
+ DW 15360
+B:
+ DW 14336
+C:
+ DW 0
+
+__main:
+ PUSHB
+ PUSHS
+ POPB
+
+ PUSH R0
+ STD B::8
+ OUT P0
+ STD B::0
+ OUT P1
+ STD 0x01
+ IDC
+ INCR
+ IN P2
+ PUSHD
+ DECR
+ IN P2
+ PUSHD
+ STD A::8
+ OUT P0
+ STD A::0
+ OUT P1
+ STD 0x01
+ IDC
+ INCR
+ IN P2
+ PUSHD
+ DECR
+ IN P2
+ PUSHD
+ CALL fadd
+ LD R0
+ STD -4
+ SSP
+ PUSHB
+ PUSHS
+ POPB
+ STD 10
+ SBP
+ POPB
+ PUSHD
+ STL R0
+ PUSHD
+ STD C::8
+ OUT P0
+ STD C::0
+ OUT P1
+ STD 0x01
+ IDC
+ POPD
+ OUT P2
+ INCR
+ POPD
+ OUT P2
+ STD C::8
+ OUT P0
+ STD C::0
+ OUT P1
+ STD 0x01
+ IDC
+ INCR
+ IN P2
+ PUSHD
+ DECR
+ IN P2
+ PUSHD
+ CALL print_float_16
+ LD R0
+ STD -2
+ SSP
+ STL R0
+ JP __end
+
+print_char:
+ PUSHB
+ PUSHS
+ POPB
+
+ PUSH R0
+
+ STD 4
+ ABP
+ OUT P3
+
+__print_char_end:
+
+ POP R0
+
+ POPB
+ RET
+
+print_num_16:
+ PUSHB
+ PUSHS
+ POPB
+
+ PUSH R0
+
+ STD 2
+ SSP
+ STD 0x27
+ PUSHD
+ STD 0x10
+ LD R2
+ STD 3
+ SBW
+ POPD
+ LD R2
+ STD 2
+ SBW
+ STD 1
+ SSP
+ STD 0x00
+ LD R2
+ STD 4
+ SBW
+ STD 5
+ ABP
+ PUSHD
+ STD 4
+ ABP
+ POP R1
+ OR R1
+ JZ @+5
+ CDR
+ JP @+4
+ STD 1
+ LD R0
+ JZ endif_0
+ STD 0x30
+ PUSHD
+ CALL print_char
+ LD R0
+ STD -1
+ SSP
+ STL R0
+ JP __print_num_16_end
+endif_0:
+ STD 6
+ ABP
+ JZ @+4
+ STD 1
+ LD R0
+ STD 0x80
+ PUSHD
+ STD 0x00
+ LD R1
+ STD 5
+ ABP
+ PUSHD
+ STD 4
+ ABP
+ AND R1
+ LD R1
+ POPD
+ POP R2
+ AND R2
+ PUSHD
+ STL R1
+ POP R2
+ OR R2
+ JZ @+4
+ STD 1
+ AND R0
+ JZ endif_1
+ STD 1
+ LD R0
+ STD 5
+ ABP
+ PUSHD
+ STD 4
+ ABP
+ LD R1
+ NOT R1
+ LD R1
+ POP R2
+ NOT R2
+ PUSHD
+ STL R1
+ ADD R0
+ LD R2
+ STD -4
+ SBW
+ POPD
+ LD R2
+ STD -5
+ SBW
+ STD 0x2D
+ PUSHD
+ CALL print_char
+ LD R0
+ STD -1
+ SSP
+ STL R0
+endif_1:
+while_begin_2:
+ STD 0x00
+ PUSHD
+ STD 0x00
+ LD R0
+ STD 2
+ SBP
+ PUSHD
+ STD 3
+ SBP
+ BT R0
+ JZ @+6
+ STD 1
+ JP @+3
+ CDR
+ JZ @+4
+ JP @+14
+ POPD
+ POP R1
+ PUSH R1
+ PUSH R1
+ BT R1
+ JZ @+6
+ STD 1
+ JP @+3
+ CDR
+ POP R1
+ POP R1
+ JZ while_end_3
+ STD 5
+ ABP
+ PUSHD
+ STD 4
+ ABP
+ POP R1
+ OR R1
+ JZ @+5
+ CDR
+ JP @+4
+ STD 1
+ LD R0
+ JZ @+4
+ STD 1
+ LD R0
+ STD 4
+ SBP
+ JZ @+4
+ STD 1
+ LD R1
+ STD 2
+ SBP
+ PUSHD
+ STD 3
+ SBP
+ LD R2
+ STD 5
+ ABP
+ PUSHD
+ STD 4
+ ABP
+ BT R2
+ JC @+5
+ CDR
+ JP @+4
+ STD 1
+ LD R2
+ POPD
+ POP R3
+ BT R3
+ JZ @+9
+ STD 1
+ JC @+6
+ CDR
+ JP @+3
+ STL R2
+ JZ @+4
+ STD 1
+ OR R1
+ JZ @+4
+ STD 1
+ OR R0
+ JZ endif_4
+ STD 1
+ SSP
+ STD 2
+ SBP
+ PUSHD
+ STD 3
+ SBP
+ LD R0
+ PUSHD
+ STD 5
+ ABP
+ PUSHD
+ STD 4
+ ABP
+ LD R1
+ POP R2
+ POP R3
+ POP R6
+ CALL _wrx_div
+ STD 22
+ SBP
+ PUSHD
+ STD 23
+ SBP
+ LD R2
+ STD 5
+ SBW
+ STD 0x30
+ LD R0
+ STD 5
+ SBP
+ ADD R0
+ LD R2
+ STD 5
+ SBW
+ STD 5
+ SBP
+ PUSHD
+ CALL print_char
+ LD R0
+ STD -1
+ SSP
+ STL R0
+ STD 0x01
+ LD R2
+ STD 4
+ SBW
+ STD -1
+ SSP
+endif_4:
+ STD 2
+ SBP
+ PUSHD
+ STD 3
+ SBP
+ LD R0
+ PUSHD
+ STD 5
+ ABP
+ PUSHD
+ STD 4
+ ABP
+ LD R1
+ POP R2
+ POP R3
+ POP R6
+ CALL _wrx_div
+ STL R5
+ LD R2
+ STD 22
+ SBW
+ STL R4
+ LD R2
+ STD 23
+ SBW
+ STD 22
+ SBP
+ PUSHD
+ STD 23
+ SBP
+ LD R2
+ STD -4
+ SBW
+ POPD
+ LD R2
+ STD -5
+ SBW
+ STD 0x00
+ PUSHD
+ STD 0x0A
+ LD R0
+ PUSHD
+ STD 2
+ SBP
+ PUSHD
+ STD 3
+ SBP
+ LD R1
+ POP R2
+ POP R3
+ POP R6
+ CALL _wrx_div
+ STD 22
+ SBP
+ PUSHD
+ STD 23
+ SBP
+ LD R2
+ STD 3
+ SBW
+ POPD
+ LD R2
+ STD 2
+ SBW
+ JP while_begin_2
+while_end_3:
+
+__print_num_16_end:
+ LD R0
+ STD -3
+ SSP
+ STL R0
+
+ POP R0
+
+ PUSHB
+ POPS
+ POPB
+ RET
+
+print_float_16:
+ PUSHB
+ PUSHS
+ POPB
+
+ PUSH R0
+
+ STD 1
+ SSP
+ STD 1
+ SSP
+ STD 1
+ SSP
+ STD 1
+ SSP
+ STD 1
+ SSP
+ STD 2
+ SSP
+ STD 2
+ SSP
+ STD 2
+ SSP
+ STD 2
+ SSP
+ STD 0x00
+ PUSHD
+ STD 0x01
+ LD R0
+ STD 5
+ ABP
+ PUSHD
+ STD 4
+ ABP
+ SHR 7
+ LD R1
+ POPD
+ SHR 7
+ PUSHD
+ JC @+5
+ CDR
+ JP @+3
+ STL R7
+ OR R1
+ SHR 7
+ LD R1
+ POPD
+ SHR 7
+ PUSHD
+ JC @+5
+ CDR
+ JP @+3
+ STL R7
+ OR R1
+ SHR 1
+ LD R1
+ POPD
+ SHR 1
+ PUSHD
+ JC @+5
+ CDR
+ JP @+4
+ STD 0x80
+ OR R1
+ AND R0
+ LD R0
+ POPD
+ POP R1
+ AND R1
+ PUSHD
+ STL R0
+ LD R2
+ STD 2
+ SBW
+ STD 0x00
+ PUSHD
+ STD 0x1F
+ LD R0
+ STD 5
+ ABP
+ PUSHD
+ STD 4
+ ABP
+ SHR 7
+ LD R1
+ POPD
+ SHR 7
+ PUSHD
+ JC @+5
+ CDR
+ JP @+3
+ STL R7
+ OR R1
+ SHR 3
+ LD R1
+ POPD
+ SHR 3
+ PUSHD
+ JC @+5
+ CDR
+ JP @+3
+ STL R7
+ OR R1
+ AND R0
+ LD R0
+ POPD
+ POP R1
+ AND R1
+ PUSHD
+ STL R0
+ LD R2
+ STD 3
+ SBW
+ STD 0x03
+ PUSHD
+ STD 0xFF
+ LD R0
+ STD 5
+ ABP
+ PUSHD
+ STD 4
+ ABP
+ AND R0
+ LD R0
+ POPD
+ POP R1
+ AND R1
+ PUSHD
+ STL R0
+ LD R2
+ STD 8
+ SBW
+ POPD
+ LD R2
+ STD 7
+ SBW
+ STD 2
+ SBP
+ JZ endif_5
+ STD 0x2D
+ PUSHD
+ CALL print_char
+ LD R0
+ STD -1
+ SSP
+ STL R0
+endif_5:
+ STD 0x7C
+ PUSHD
+ STD 0x00
+ LD R0
+ STD 0x7F
+ PUSHD
+ STD 0xFF
+ LD R1
+ STD 5
+ ABP
+ PUSHD
+ STD 4
+ ABP
+ AND R1
+ LD R1
+ POPD
+ POP R2
+ AND R2
+ PUSHD
+ STL R1
+ BT R0
+ JZ @+5
+ CDR
+ JP @+4
+ STD 1
+ JZ @+14
+ POPD
+ POP R1
+ PUSH R1
+ PUSH R1
+ BT R1
+ JZ @+5
+ CDR
+ JP @+4
+ STD 1
+ POP R1
+ POP R1
+ JZ endif_6
+ STD 0x49
+ PUSHD
+ CALL print_char
+ LD R0
+ STD -1
+ SSP
+ STL R0
+ STD 0x6E
+ PUSHD
+ CALL print_char
+ LD R0
+ STD -1
+ SSP
+ STL R0
+ STD 0x66
+ PUSHD
+ CALL print_char
+ LD R0
+ STD -1
+ SSP
+ STL R0
+ JP __print_float_16_end
+endif_6:
+ STD 3
+ SBP
+ JZ @+5
+ CDR
+ JP @+4
+ STD 1
+ LD R0
+ JZ else_7
+ STD 0x00
+ LD R0
+ CDR
+ PUSHD
+ STL R0
+ LD R2
+ STD 10
+ SBW
+ POPD
+ LD R2
+ STD 9
+ SBW
+ STD 7
+ SBP
+ PUSHD
+ STD 8
+ SBP
+ SHR 7
+ LD R0
+ POPD
+ SHR 7
+ PUSHD
+ JC @+5
+ CDR
+ JP @+3
+ STL R7
+ OR R0
+ SHR 1
+ LD R0
+ POPD
+ SHR 1
+ PUSHD
+ JC @+5
+ CDR
+ JP @+4
+ STD 0x80
+ OR R0
+ LD R2
+ STD 12
+ SBW
+ POPD
+ LD R2
+ STD 11
+ SBW
+ JP endif_8
+else_7:
+ STD 0x04
+ PUSHD
+ STD 0x00
+ LD R0
+ STD 7
+ SBP
+ PUSHD
+ STD 8
+ SBP
+ OR R0
+ LD R0
+ POPD
+ POP R1
+ OR R1
+ PUSHD
+ STL R0
+ LD R2
+ STD 8
+ SBW
+ POPD
+ LD R2
+ STD 7
+ SBW
+ STD 0x19
+ LD R0
+ STD 3
+ SBP
+ BT R0
+ JC @+5
+ CDR
+ JP @+4
+ STD 1
+ JZ else_9
+ STD 7
+ SBP
+ PUSHD
+ STD 8
+ SBP
+ PUSHD
+ STD 0x19
+ LD R0
+ STD 3
+ SBP
+ SUB R0
+ JZ @+28
+ LD R0
+ STD 0x40
+ IDC
+ DECR
+ POPD
+ SHL 1
+ LD R1
+ JC @+5
+ CDR
+ JP @+4
+ STD 0x01
+ LD R2
+ POPD
+ SHL 1
+ OR R2
+ PUSHD
+ STL R1
+ DECR
+ JC @-16
+ JP @+3
+ POPD
+ LD R2
+ STD 10
+ SBW
+ POPD
+ LD R2
+ STD 9
+ SBW
+ STD 0x00
+ LD R0
+ CDR
+ PUSHD
+ STL R0
+ LD R2
+ STD 12
+ SBW
+ POPD
+ LD R2
+ STD 11
+ SBW
+ JP endif_10
+else_9:
+ STD 3
+ SBP
+ LD R0
+ STD 0x19
+ SUB R0
+ LD R2
+ STD 6
+ SBW
+ STD 0x10
+ LD R0
+ STD 6
+ SBP
+ BT R0
+ JC @+6
+ STD 1
+ JP @+3
+ CDR
+ JZ else_11
+ STD 7
+ SBP
+ PUSHD
+ STD 8
+ SBP
+ PUSHD
+ STD 6
+ SBP
+ JZ @+26
+ LD R0
+ STD 0x40
+ IDC
+ DECR
+ POPD
+ SHR 1
+ LD R1
+ POPD
+ SHR 1
+ PUSHD
+ JC @+5
+ CDR
+ JP @+4
+ STD 0x80
+ OR R1
+ DECR
+ JC @-14
+ JP @+3
+ POPD
+ LD R2
+ STD 10
+ SBW
+ POPD
+ LD R2
+ STD 9
+ SBW
+ STD 0x01
+ LD R0
+ CDR
+ PUSHD
+ STL R0
+ LD R2
+ STD 14
+ SBW
+ POPD
+ LD R2
+ STD 13
+ SBW
+ STD 13
+ SBP
+ PUSHD
+ STD 14
+ SBP
+ PUSHD
+ STD 6
+ SBP
+ JZ @+28
+ LD R0
+ STD 0x40
+ IDC
+ DECR
+ POPD
+ SHL 1
+ LD R1
+ JC @+5
+ CDR
+ JP @+4
+ STD 0x01
+ LD R2
+ POPD
+ SHL 1
+ OR R2
+ PUSHD
+ STL R1
+ DECR
+ JC @-16
+ JP @+3
+ POPD
+ LD R2
+ STD 14
+ SBW
+ POPD
+ LD R2
+ STD 13
+ SBW
+ STD 0x00
+ PUSHD
+ STD 0x01
+ LD R0
+ STD 13
+ SBP
+ PUSHD
+ STD 14
+ SBP
+ SUB R0
+ JC @+4
+ JP @+10
+ LD R0
+ POPD
+ POP R1
+ SUB R1
+ PUSHD
+ STL R0
+ JP @+21
+ LD R0
+ STD 0x80
+ IDC
+ POPD
+ DECR
+ JC @+4
+ JP @+6
+ POP R1
+ SUB R1
+ JP @+5
+ POP R1
+ SUB R1
+ DC
+ PUSHD
+ STL R0
+ LD R2
+ STD 14
+ SBW
+ POPD
+ LD R2
+ STD 13
+ SBW
+ STD 13
+ SBP
+ PUSHD
+ STD 14
+ SBP
+ LD R0
+ STD 7
+ SBP
+ PUSHD
+ STD 8
+ SBP
+ AND R0
+ LD R0
+ POPD
+ POP R1
+ AND R1
+ PUSHD
+ STL R0
+ LD R2
+ STD 12
+ SBW
+ POPD
+ LD R2
+ STD 11
+ SBW
+ STD 11
+ SBP
+ PUSHD
+ STD 12
+ SBP
+ PUSHD
+ STD 6
+ SBP
+ LD R0
+ STD 0x10
+ SUB R0
+ JZ @+28
+ LD R0
+ STD 0x40
+ IDC
+ DECR
+ POPD
+ SHL 1
+ LD R1
+ JC @+5
+ CDR
+ JP @+4
+ STD 0x01
+ LD R2
+ POPD
+ SHL 1
+ OR R2
+ PUSHD
+ STL R1
+ DECR
+ JC @-16
+ JP @+3
+ POPD
+ LD R2
+ STD 12
+ SBW
+ POPD
+ LD R2
+ STD 11
+ SBW
+ JP endif_12
+else_11:
+ STD 0x10
+ LD R0
+ STD 6
+ SBP
+ BT R0
+ JZ @+5
+ CDR
+ JP @+4
+ STD 1
+ JZ else_13
+ STD 0x00
+ LD R0
+ CDR
+ PUSHD
+ STL R0
+ LD R2
+ STD 10
+ SBW
+ POPD
+ LD R2
+ STD 9
+ SBW
+ STD 7
+ SBP
+ PUSHD
+ STD 8
+ SBP
+ LD R2
+ STD 12
+ SBW
+ POPD
+ LD R2
+ STD 11
+ SBW
+ JP endif_14
+else_13:
+ STD 0x00
+ LD R0
+ CDR
+ PUSHD
+ STL R0
+ LD R2
+ STD 10
+ SBW
+ POPD
+ LD R2
+ STD 9
+ SBW
+ STD 7
+ SBP
+ PUSHD
+ STD 8
+ SBP
+ PUSHD
+ STD 0x10
+ LD R0
+ STD 6
+ SBP
+ SUB R0
+ JZ @+26
+ LD R0
+ STD 0x40
+ IDC
+ DECR
+ POPD
+ SHR 1
+ LD R1
+ POPD
+ SHR 1
+ PUSHD
+ JC @+5
+ CDR
+ JP @+4
+ STD 0x80
+ OR R1
+ DECR
+ JC @-14
+ JP @+3
+ POPD
+ LD R2
+ STD 12
+ SBW
+ POPD
+ LD R2
+ STD 11
+ SBW
+endif_14:
+endif_12:
+endif_10:
+endif_8:
+ STD UNSIGNED::8
+ OUT P0
+ STD UNSIGNED::0
+ OUT P1
+ IN P2
+ PUSHD
+ STD 9
+ SBP
+ PUSHD
+ STD 10
+ SBP
+ PUSHD
+ CALL print_num_16
+ LD R0
+ STD -3
+ SSP
+ STL R0
+ STD 0x2E
+ PUSHD
+ CALL print_char
+ LD R0
+ STD -1
+ SSP
+ STL R0
+ STD 0x00
+ LD R2
+ STD 5
+ SBW
+while_begin_15:
+ STD 0x04
+ LD R0
+ STD 5
+ SBP
+ BT R0
+ JC @+6
+ STD 1
+ JP @+3
+ CDR
+ JZ while_end_16
+ STD 0x00
+ LD R2
+ STD 4
+ SBW
+ STD 0xE6
+ PUSHD
+ STD 0x67
+ LD R0
+ STD 11
+ SBP
+ PUSHD
+ STD 12
+ SBP
+ BT R0
+ JC @+5
+ CDR
+ JP @+4
+ STD 1
+ LD R0
+ POPD
+ POP R1
+ BT R1
+ JZ @+9
+ STD 1
+ JC @+6
+ CDR
+ JP @+3
+ STL R0
+ JZ else_17
+ STD 0x09
+ LD R2
+ STD 4
+ SBW
+ JP endif_18
+else_17:
+ STD 0xCC
+ PUSHD
+ STD 0xCD
+ LD R0
+ STD 11
+ SBP
+ PUSHD
+ STD 12
+ SBP
+ BT R0
+ JC @+5
+ CDR
+ JP @+4
+ STD 1
+ LD R0
+ POPD
+ POP R1
+ BT R1
+ JZ @+9
+ STD 1
+ JC @+6
+ CDR
+ JP @+3
+ STL R0
+ JZ else_19
+ STD 0x08
+ LD R2
+ STD 4
+ SBW
+ JP endif_20
+else_19:
+ STD 0xB3
+ PUSHD
+ STD 0x34
+ LD R0
+ STD 11
+ SBP
+ PUSHD
+ STD 12
+ SBP
+ BT R0
+ JC @+5
+ CDR
+ JP @+4
+ STD 1
+ LD R0
+ POPD
+ POP R1
+ BT R1
+ JZ @+9
+ STD 1
+ JC @+6
+ CDR
+ JP @+3
+ STL R0
+ JZ else_21
+ STD 0x07
+ LD R2
+ STD 4
+ SBW
+ JP endif_22
+else_21:
+ STD 0x99
+ PUSHD
+ STD 0x9A
+ LD R0
+ STD 11
+ SBP
+ PUSHD
+ STD 12
+ SBP
+ BT R0
+ JC @+5
+ CDR
+ JP @+4
+ STD 1
+ LD R0
+ POPD
+ POP R1
+ BT R1
+ JZ @+9
+ STD 1
+ JC @+6
+ CDR
+ JP @+3
+ STL R0
+ JZ else_23
+ STD 0x06
+ LD R2
+ STD 4
+ SBW
+ JP endif_24
+else_23:
+ STD 0x80
+ PUSHD
+ STD 0x00
+ LD R0
+ STD 11
+ SBP
+ PUSHD
+ STD 12
+ SBP
+ BT R0
+ JC @+5
+ CDR
+ JP @+4
+ STD 1
+ LD R0
+ POPD
+ POP R1
+ BT R1
+ JZ @+9
+ STD 1
+ JC @+6
+ CDR
+ JP @+3
+ STL R0
+ JZ else_25
+ STD 0x05
+ LD R2
+ STD 4
+ SBW
+ JP endif_26
+else_25:
+ STD 0x66
+ PUSHD
+ STD 0x67
+ LD R0
+ STD 11
+ SBP
+ PUSHD
+ STD 12
+ SBP
+ BT R0
+ JC @+5
+ CDR
+ JP @+4
+ STD 1
+ LD R0
+ POPD
+ POP R1
+ BT R1
+ JZ @+9
+ STD 1
+ JC @+6
+ CDR
+ JP @+3
+ STL R0
+ JZ else_27
+ STD 0x04
+ LD R2
+ STD 4
+ SBW
+ JP endif_28
+else_27:
+ STD 0x4C
+ PUSHD
+ STD 0xCD
+ LD R0
+ STD 11
+ SBP
+ PUSHD
+ STD 12
+ SBP
+ BT R0
+ JC @+5
+ CDR
+ JP @+4
+ STD 1
+ LD R0
+ POPD
+ POP R1
+ BT R1
+ JZ @+9
+ STD 1
+ JC @+6
+ CDR
+ JP @+3
+ STL R0
+ JZ else_29
+ STD 0x03
+ LD R2
+ STD 4
+ SBW
+ JP endif_30
+else_29:
+ STD 0x33
+ PUSHD
+ STD 0x34
+ LD R0
+ STD 11
+ SBP
+ PUSHD
+ STD 12
+ SBP
+ BT R0
+ JC @+5
+ CDR
+ JP @+4
+ STD 1
+ LD R0
+ POPD
+ POP R1
+ BT R1
+ JZ @+9
+ STD 1
+ JC @+6
+ CDR
+ JP @+3
+ STL R0
+ JZ else_31
+ STD 0x02
+ LD R2
+ STD 4
+ SBW
+ JP endif_32
+else_31:
+ STD 0x19
+ PUSHD
+ STD 0x9A
+ LD R0
+ STD 11
+ SBP
+ PUSHD
+ STD 12
+ SBP
+ BT R0
+ JC @+5
+ CDR
+ JP @+4
+ STD 1
+ LD R0
+ POPD
+ POP R1
+ BT R1
+ JZ @+9
+ STD 1
+ JC @+6
+ CDR
+ JP @+3
+ STL R0
+ JZ endif_33
+ STD 0x01
+ LD R2
+ STD 4
+ SBW
+endif_33:
+endif_32:
+endif_30:
+endif_28:
+endif_26:
+endif_24:
+endif_22:
+endif_20:
+endif_18:
+ STD 0x30
+ LD R0
+ STD 4
+ SBP
+ ADD R0
+ PUSHD
+ CALL print_char
+ LD R0
+ STD -1
+ SSP
+ STL R0
+ STD 0x00
+ PUSHD
+ STD 0x0A
+ LD R0
+ PUSHD
+ STD 11
+ SBP
+ PUSHD
+ STD 12
+ SBP
+ LD R1
+ POP R2
+ POP R3
+ STL R1
+ MUL R3
+ LD R4
+ STL R0
+ LD R5
+ STL R2
+ MUL R3
+ ADD R5
+ LD R5
+ POPD
+ MUL R1
+ ADD R5
+ PUSHD
+ STL R4
+ LD R2
+ STD 12
+ SBW
+ POPD
+ LD R2
+ STD 11
+ SBW
+ STD 0x01
+ LD R0
+ STD 5
+ SBP
+ ADD R0
+ LD R2
+ STD 5
+ SBW
+ JP while_begin_15
+while_end_16:
+
+__print_float_16_end:
+ LD R0
+ STD -13
+ SSP
+ STL R0
+
+ POP R0
+
+ PUSHB
+ POPS
+ POPB
+ RET
+
+fadd:
+ PUSHB
+ PUSHS
+ POPB
+
+ PUSH R0
+
+ STD 1
+ SSP
+ STD 1
+ SSP
+ STD 1
+ SSP
+ STD 1
+ SSP
+ STD 1
+ SSP
+ STD 1
+ SSP
+ STD 1
+ SSP
+ STD 2
+ SSP
+ STD 2
+ SSP
+ STD 2
+ SSP
+ STD 2
+ SSP
+ STD 2
+ SSP
+ STD 0x00
+ PUSHD
+ STD 0x01
+ LD R0
+ STD 5
+ ABP
+ PUSHD
+ STD 4
+ ABP
+ SHR 7
+ LD R1
+ POPD
+ SHR 7
+ PUSHD
+ JC @+5
+ CDR
+ JP @+3
+ STL R7
+ OR R1
+ SHR 7
+ LD R1
+ POPD
+ SHR 7
+ PUSHD
+ JC @+5
+ CDR
+ JP @+3
+ STL R7
+ OR R1
+ SHR 1
+ LD R1
+ POPD
+ SHR 1
+ PUSHD
+ JC @+5
+ CDR
+ JP @+4
+ STD 0x80
+ OR R1
+ AND R0
+ LD R0
+ POPD
+ POP R1
+ AND R1
+ PUSHD
+ STL R0
+ LD R2
+ STD 2
+ SBW
+ STD 0x00
+ PUSHD
+ STD 0x1F
+ LD R0
+ STD 5
+ ABP
+ PUSHD
+ STD 4
+ ABP
+ SHR 7
+ LD R1
+ POPD
+ SHR 7
+ PUSHD
+ JC @+5
+ CDR
+ JP @+3
+ STL R7
+ OR R1
+ SHR 3
+ LD R1
+ POPD
+ SHR 3
+ PUSHD
+ JC @+5
+ CDR
+ JP @+3
+ STL R7
+ OR R1
+ AND R0
+ LD R0
+ POPD
+ POP R1
+ AND R1
+ PUSHD
+ STL R0
+ LD R2
+ STD 4
+ SBW
+ STD 0x03
+ PUSHD
+ STD 0xFF
+ LD R0
+ STD 5
+ ABP
+ PUSHD
+ STD 4
+ ABP
+ AND R0
+ LD R0
+ POPD
+ POP R1
+ AND R1
+ PUSHD
+ STL R0
+ LD R2
+ STD 10
+ SBW
+ POPD
+ LD R2
+ STD 9
+ SBW
+ STD 0x00
+ PUSHD
+ STD 0x01
+ LD R0
+ STD 7
+ ABP
+ PUSHD
+ STD 6
+ ABP
+ SHR 7
+ LD R1
+ POPD
+ SHR 7
+ PUSHD
+ JC @+5
+ CDR
+ JP @+3
+ STL R7
+ OR R1
+ SHR 7
+ LD R1
+ POPD
+ SHR 7
+ PUSHD
+ JC @+5
+ CDR
+ JP @+3
+ STL R7
+ OR R1
+ SHR 1
+ LD R1
+ POPD
+ SHR 1
+ PUSHD
+ JC @+5
+ CDR
+ JP @+4
+ STD 0x80
+ OR R1
+ AND R0
+ LD R0
+ POPD
+ POP R1
+ AND R1
+ PUSHD
+ STL R0
+ LD R2
+ STD 3
+ SBW
+ STD 0x00
+ PUSHD
+ STD 0x1F
+ LD R0
+ STD 7
+ ABP
+ PUSHD
+ STD 6
+ ABP
+ SHR 7
+ LD R1
+ POPD
+ SHR 7
+ PUSHD
+ JC @+5
+ CDR
+ JP @+3
+ STL R7
+ OR R1
+ SHR 3
+ LD R1
+ POPD
+ SHR 3
+ PUSHD
+ JC @+5
+ CDR
+ JP @+3
+ STL R7
+ OR R1
+ AND R0
+ LD R0
+ POPD
+ POP R1
+ AND R1
+ PUSHD
+ STL R0
+ LD R2
+ STD 5
+ SBW
+ STD 0x03
+ PUSHD
+ STD 0xFF
+ LD R0
+ STD 7
+ ABP
+ PUSHD
+ STD 6
+ ABP
+ AND R0
+ LD R0
+ POPD
+ POP R1
+ AND R1
+ PUSHD
+ STL R0
+ LD R2
+ STD 12
+ SBW
+ POPD
+ LD R2
+ STD 11
+ SBW
+ STD 0x7F
+ PUSHD
+ STD 0xFF
+ LD R0
+ STD 5
+ ABP
+ PUSHD
+ STD 4
+ ABP
+ AND R0
+ LD R0
+ POPD
+ POP R1
+ AND R1
+ PUSHD
+ STL R0
+ POP R1
+ OR R1
+ JZ @+5
+ CDR
+ JP @+4
+ STD 1
+ LD R0
+ JZ endif_34
+ STD 7
+ ABP
+ PUSHD
+ STD 6
+ ABP
+ POP R2
+ JP __fadd_end
+endif_34:
+ STD 0x7F
+ PUSHD
+ STD 0xFF
+ LD R0
+ STD 7
+ ABP
+ PUSHD
+ STD 6
+ ABP
+ AND R0
+ LD R0
+ POPD
+ POP R1
+ AND R1
+ PUSHD
+ STL R0
+ POP R1
+ OR R1
+ JZ @+5
+ CDR
+ JP @+4
+ STD 1
+ LD R0
+ JZ endif_35
+ STD 5
+ ABP
+ PUSHD
+ STD 4
+ ABP
+ POP R2
+ JP __fadd_end
+endif_35:
+ STD 4
+ SBP
+ JZ else_36
+ STD 0x04
+ PUSHD
+ STD 0x00
+ LD R0
+ STD 9
+ SBP
+ PUSHD
+ STD 10
+ SBP
+ ADD R0
+ JC @+10
+ LD R0
+ POPD
+ POP R1
+ ADD R1
+ PUSHD
+ STL R0
+ JP @+12
+ LD R0
+ STD 0x80
+ IDC
+ POPD
+ INCR
+ POP R1
+ ADD R1
+ PUSHD
+ STL R0
+ LD R2
+ STD 10
+ SBW
+ POPD
+ LD R2
+ STD 9
+ SBW
+ JP endif_37
+else_36:
+ STD 0x01
+ LD R2
+ STD 4
+ SBW
+endif_37:
+ STD 5
+ SBP
+ JZ else_38
+ STD 0x04
+ PUSHD
+ STD 0x00
+ LD R0
+ STD 11
+ SBP
+ PUSHD
+ STD 12
+ SBP
+ ADD R0
+ JC @+10
+ LD R0
+ POPD
+ POP R1
+ ADD R1
+ PUSHD
+ STL R0
+ JP @+12
+ LD R0
+ STD 0x80
+ IDC
+ POPD
+ INCR
+ POP R1
+ ADD R1
+ PUSHD
+ STL R0
+ LD R2
+ STD 12
+ SBW
+ POPD
+ LD R2
+ STD 11
+ SBW
+ JP endif_39
+else_38:
+ STD 0x01
+ LD R2
+ STD 5
+ SBW
+endif_39:
+ STD 5
+ SBP
+ LD R0
+ STD 4
+ SBP
+ BT R0
+ JC @+5
+ CDR
+ JP @+6
+ JZ @-3
+ STD 1
+ JZ else_40
+ STD 5
+ SBP
+ LD R0
+ STD 4
+ SBP
+ SUB R0
+ LD R2
+ STD 8
+ SBW
+ STD 11
+ SBP
+ PUSHD
+ STD 12
+ SBP
+ PUSHD
+ STD 8
+ SBP
+ JZ @+26
+ LD R0
+ STD 0x40
+ IDC
+ DECR
+ POPD
+ SHR 1
+ LD R1
+ POPD
+ SHR 1
+ PUSHD
+ JC @+5
+ CDR
+ JP @+4
+ STD 0x80
+ OR R1
+ DECR
+ JC @-14
+ JP @+3
+ POPD
+ LD R2
+ STD 12
+ SBW
+ POPD
+ LD R2
+ STD 11
+ SBW
+ STD 4
+ SBP
+ LD R2
+ STD 6
+ SBW
+ JP endif_41
+else_40:
+ STD 4
+ SBP
+ LD R0
+ STD 5
+ SBP
+ SUB R0
+ LD R2
+ STD 8
+ SBW
+ STD 9
+ SBP
+ PUSHD
+ STD 10
+ SBP
+ PUSHD
+ STD 8
+ SBP
+ JZ @+26
+ LD R0
+ STD 0x40
+ IDC
+ DECR
+ POPD
+ SHR 1
+ LD R1
+ POPD
+ SHR 1
+ PUSHD
+ JC @+5
+ CDR
+ JP @+4
+ STD 0x80
+ OR R1
+ DECR
+ JC @-14
+ JP @+3
+ POPD
+ LD R2
+ STD 10
+ SBW
+ POPD
+ LD R2
+ STD 9
+ SBW
+ STD 5
+ SBP
+ LD R2
+ STD 6
+ SBW
+endif_41:
+ STD 3
+ SBP
+ LD R0
+ STD 2
+ SBP
+ BT R0
+ JZ @+5
+ CDR
+ JP @+4
+ STD 1
+ JZ else_42
+ STD 2
+ SBP
+ LD R2
+ STD 7
+ SBW
+ STD 11
+ SBP
+ PUSHD
+ STD 12
+ SBP
+ LD R0
+ STD 9
+ SBP
+ PUSHD
+ STD 10
+ SBP
+ ADD R0
+ JC @+10
+ LD R0
+ POPD
+ POP R1
+ ADD R1
+ PUSHD
+ STL R0
+ JP @+12
+ LD R0
+ STD 0x80
+ IDC
+ POPD
+ INCR
+ POP R1
+ ADD R1
+ PUSHD
+ STL R0
+ LD R2
+ STD 14
+ SBW
+ POPD
+ LD R2
+ STD 13
+ SBW
+ STD 0x08
+ PUSHD
+ STD 0x00
+ LD R0
+ STD 13
+ SBP
+ PUSHD
+ STD 14
+ SBP
+ BT R0
+ JC @+5
+ CDR
+ JP @+4
+ STD 1
+ LD R0
+ POPD
+ POP R1
+ BT R1
+ JZ @+9
+ STD 1
+ JC @+6
+ CDR
+ JP @+3
+ STL R0
+ JZ endif_44
+ STD 13
+ SBP
+ PUSHD
+ STD 14
+ SBP
+ SHR 1
+ LD R0
+ POPD
+ SHR 1
+ PUSHD
+ JC @+5
+ CDR
+ JP @+4
+ STD 0x80
+ OR R0
+ LD R2
+ STD 14
+ SBW
+ POPD
+ LD R2
+ STD 13
+ SBW
+ STD 0x01
+ LD R0
+ STD 6
+ SBP
+ ADD R0
+ LD R2
+ STD 6
+ SBW
+endif_44:
+ JP endif_43
+else_42:
+ STD 11
+ SBP
+ PUSHD
+ STD 12
+ SBP
+ LD R0
+ STD 9
+ SBP
+ PUSHD
+ STD 10
+ SBP
+ BT R0
+ JC @+5
+ CDR
+ JP @+4
+ STD 1
+ LD R0
+ POPD
+ POP R1
+ BT R1
+ JZ @+9
+ STD 1
+ JC @+6
+ CDR
+ JP @+3
+ STL R0
+ JZ else_45
+ STD 2
+ SBP
+ LD R2
+ STD 7
+ SBW
+ STD 11
+ SBP
+ PUSHD
+ STD 12
+ SBP
+ LD R0
+ STD 9
+ SBP
+ PUSHD
+ STD 10
+ SBP
+ SUB R0
+ JC @+4
+ JP @+10
+ LD R0
+ POPD
+ POP R1
+ SUB R1
+ PUSHD
+ STL R0
+ JP @+21
+ LD R0
+ STD 0x80
+ IDC
+ POPD
+ DECR
+ JC @+4
+ JP @+6
+ POP R1
+ SUB R1
+ JP @+5
+ POP R1
+ SUB R1
+ DC
+ PUSHD
+ STL R0
+ LD R2
+ STD 14
+ SBW
+ POPD
+ LD R2
+ STD 13
+ SBW
+ JP endif_46
+else_45:
+ STD 3
+ SBP
+ LD R2
+ STD 7
+ SBW
+ STD 9
+ SBP
+ PUSHD
+ STD 10
+ SBP
+ LD R0
+ STD 11
+ SBP
+ PUSHD
+ STD 12
+ SBP
+ SUB R0
+ JC @+4
+ JP @+10
+ LD R0
+ POPD
+ POP R1
+ SUB R1
+ PUSHD
+ STL R0
+ JP @+21
+ LD R0
+ STD 0x80
+ IDC
+ POPD
+ DECR
+ JC @+4
+ JP @+6
+ POP R1
+ SUB R1
+ JP @+5
+ POP R1
+ SUB R1
+ DC
+ PUSHD
+ STL R0
+ LD R2
+ STD 14
+ SBW
+ POPD
+ LD R2
+ STD 13
+ SBW
+endif_46:
+ STD 13
+ SBP
+ PUSHD
+ STD 14
+ SBP
+ POP R1
+ OR R1
+ JZ @+5
+ CDR
+ JP @+4
+ STD 1
+ LD R0
+ JZ endif_47
+ STD 0::8
+ LD R2
+ STD 0
+ JP __fadd_end
+endif_47:
+while_begin_48:
+ STD 0x01
+ LD R0
+ STD 6
+ SBP
+ BT R0
+ JC @+5
+ CDR
+ JP @+6
+ JZ @-3
+ STD 1
+ JZ @+4
+ STD 1
+ LD R0
+ STD 0x04
+ PUSHD
+ STD 0x00
+ LD R1
+ STD 13
+ SBP
+ PUSHD
+ STD 14
+ SBP
+ BT R1
+ JC @+6
+ STD 1
+ JP @+3
+ CDR
+ LD R1
+ POPD
+ POP R2
+ BT R2
+ JZ @+11
+ JC @+6
+ STD 1
+ JP @+6
+ CDR
+ JP @+3
+ STL R1
+ JZ @+4
+ STD 1
+ AND R0
+ JZ while_end_49
+ STD 13
+ SBP
+ PUSHD
+ STD 14
+ SBP
+ SHL 1
+ LD R0
+ JC @+5
+ CDR
+ JP @+4
+ STD 1
+ LD R1
+ POPD
+ SHL 1
+ OR R1
+ PUSHD
+ STL R0
+ LD R2
+ STD 14
+ SBW
+ POPD
+ LD R2
+ STD 13
+ SBW
+ STD 0x01
+ LD R0
+ STD 6
+ SBP
+ SUB R0
+ LD R2
+ STD 6
+ SBW
+ JP while_begin_48
+while_end_49:
+endif_43:
+ STD 0x1F
+ LD R0
+ STD 6
+ SBP
+ BT R0
+ JC @+5
+ CDR
+ JP @+4
+ STD 1
+ JZ endif_50
+ STD 0x7C
+ PUSHD
+ STD 0x00
+ LD R2
+ STD 16
+ SBW
+ POPD
+ LD R2
+ STD 15
+ SBW
+ STD 7
+ SBP
+ JZ endif_51
+ STD 0x80
+ PUSHD
+ STD 0x00
+ LD R0
+ STD 15
+ SBP
+ PUSHD
+ STD 16
+ SBP
+ OR R0
+ LD R0
+ POPD
+ POP R1
+ OR R1
+ PUSHD
+ STL R0
+ POP R2
+ JP __fadd_end
+endif_51:
+ STD 15
+ SBP
+ PUSHD
+ STD 16
+ SBP
+ POP R2
+ JP __fadd_end
+endif_50:
+ STD 0x04
+ PUSHD
+ STD 0x00
+ LD R0
+ STD 13
+ SBP
+ PUSHD
+ STD 14
+ SBP
+ BT R0
+ JC @+6
+ STD 1
+ JP @+3
+ CDR
+ LD R0
+ POPD
+ POP R1
+ BT R1
+ JZ @+11
+ JC @+6
+ STD 1
+ JP @+6
+ CDR
+ JP @+3
+ STL R0
+ JZ @+4
+ STD 1
+ LD R0
+ STD 0x01
+ LD R1
+ STD 6
+ SBP
+ BT R1
+ JZ @+5
+ CDR
+ JP @+4
+ STD 1
+ JZ @+4
+ STD 1
+ AND R0
+ JZ endif_52
+ STD 0x00
+ LD R2
+ STD 6
+ SBW
+endif_52:
+ STD 7
+ SBP
+ LD R0
+ CDR
+ PUSHD
+ STL R0
+ LD R2
+ STD 16
+ SBW
+ POPD
+ LD R2
+ STD 15
+ SBW
+ STD 6
+ SBP
+ LD R0
+ CDR
+ PUSHD
+ STL R0
+ LD R2
+ STD 18
+ SBW
+ POPD
+ LD R2
+ STD 17
+ SBW
+ STD 0x03
+ PUSHD
+ STD 0xFF
+ LD R0
+ STD 13
+ SBP
+ PUSHD
+ STD 14
+ SBP
+ AND R0
+ LD R0
+ POPD
+ POP R1
+ AND R1
+ PUSHD
+ STL R0
+ LD R0
+ STD 17
+ SBP
+ PUSHD
+ STD 18
+ SBP
+ SHL 7
+ LD R1
+ JC @+5
+ CDR
+ JP @+3
+ STL R7
+ LD R2
+ POPD
+ SHL 7
+ OR R2
+ PUSHD
+ STL R1
+ SHL 3
+ LD R1
+ JC @+5
+ CDR
+ JP @+3
+ STL R7
+ LD R2
+ POPD
+ SHL 3
+ OR R2
+ PUSHD
+ STL R1
+ LD R1
+ STD 15
+ SBP
+ PUSHD
+ STD 16
+ SBP
+ SHL 7
+ LD R2
+ JC @+5
+ CDR
+ JP @+3
+ STL R7
+ LD R3
+ POPD
+ SHL 7
+ OR R3
+ PUSHD
+ STL R2
+ SHL 7
+ LD R2
+ JC @+5
+ CDR
+ JP @+3
+ STL R7
+ LD R3
+ POPD
+ SHL 7
+ OR R3
+ PUSHD
+ STL R2
+ SHL 1
+ LD R2
+ JC @+5
+ CDR
+ JP @+4
+ STD 1
+ LD R3
+ POPD
+ SHL 1
+ OR R3
+ PUSHD
+ STL R2
+ OR R1
+ LD R1
+ POPD
+ POP R2
+ OR R2
+ PUSHD
+ STL R1
+ OR R0
+ LD R0
+ POPD
+ POP R1
+ OR R1
+ PUSHD
+ STL R0
+ POP R2
+ JP __fadd_end
+
+__fadd_end:
+ LD R0
+ STD 4
+ SBW
+ STD -17
+ SSP
+ STL R0
+
+ POP R0
+
+ PUSHB
+ POPS
+ POPB
+ RET
+
+fsub:
+ PUSHB
+ PUSHS
+ POPB
+
+ PUSH R0
+
+ STD 0x80
+ PUSHD
+ STD 0x00
+ LD R0
+ STD 7
+ ABP
+ PUSHD
+ STD 6
+ ABP
+ AND R0
+ LD R0
+ POPD
+ POP R1
+ AND R1
+ PUSHD
+ STL R0
+ POP R1
+ OR R1
+ JZ else_53
+ STD 0x7F
+ PUSHD
+ STD 0xFF
+ LD R0
+ STD 7
+ ABP
+ PUSHD
+ STD 6
+ ABP
+ AND R0
+ LD R0
+ POPD
+ POP R1
+ AND R1
+ PUSHD
+ STL R0
+ LD R2
+ STD -6
+ SBW
+ POPD
+ LD R2
+ STD -7
+ SBW
+ JP endif_54
+else_53:
+ STD 0x80
+ PUSHD
+ STD 0x00
+ LD R0
+ STD 7
+ ABP
+ PUSHD
+ STD 6
+ ABP
+ OR R0
+ LD R0
+ POPD
+ POP R1
+ OR R1
+ PUSHD
+ STL R0
+ LD R2
+ STD -6
+ SBW
+ POPD
+ LD R2
+ STD -7
+ SBW
+endif_54:
+ STD 7
+ ABP
+ PUSHD
+ STD 6
+ ABP
+ PUSHD
+ STD 5
+ ABP
+ PUSHD
+ STD 4
+ ABP
+ PUSHD
+ CALL fadd
+ LD R0
+ STD -4
+ SSP
+ PUSHB
+ PUSHS
+ POPB
+ STD 10
+ SBP
+ POPB
+ PUSHD
+ STL R0
+ POP R2
+ JP __fsub_end
+
+__fsub_end:
+ LD R0
+ STD 4
+ SBW
+ STL R0
+
+ POP R0
+
+ POPB
+ RET
+
+_wrx_div:
+ STD 16
+ LD R7
+ STD 0x80
+ LD R0
+ PUSHD
+ PUSH R6
+ CDR
+ LD R6
+ PUSH R6
+ PUSH R6
+ STL R0
+ AND R2
+ JZ @+4
+ STD 1
+ LD R0
+ POPD
+ SHL 1
+ OR R0
+ LD R4
+ JC @+5
+ CDR
+ JP @+4
+ STD 1
+ LD R0
+ POPD
+ SHL 1
+ OR R0
+ LD R5
+ PUSH R2
+ STL R5
+ LD R2
+ STD 20
+ SBW
+ STL R4
+ LD R2
+ STD 21
+ SBW
+ POP R2
+ POP R0
+ POPD
+ PUSH R0
+ SHR 1
+ JZ @+4
+ JP @+6
+ STL R1
+ LD R2
+ STD 0x80
+ LD R0
+ POPD
+ PUSH R0
+ PUSHD
+ PUSHD
+ STL R3
+ LD R6
+ STL R5
+ PUSHD
+ STL R4
+ SUB R3
+ JC @+4
+ JP @+10
+ LD R3
+ POPD
+ POP R4
+ SUB R4
+ PUSHD
+ STL R3
+ JP @+21
+ LD R3
+ STD 0x80
+ IDC
+ POPD
+ DECR
+ JC @+4
+ JP @+6
+ POP R4
+ SUB R4
+ JP @+5
+ POP R4
+ SUB R4
+ DC
+ PUSHD
+ STL R3
+ LD R4
+ POP R5
+ STL R6
+ LD R3
+ JC @+14
+ STD 21
+ SBP
+ LD R4
+ STD 20
+ SBP
+ LD R5
+ CDR
+ PUSHD
+ JP @+5
+ STD 1
+ PUSHD
+ STD 23
+ SBP
+ SHL 1
+ LD R6
+ POPD
+ OR R6
+ PUSH R2
+ LD R2
+ STD 23
+ SBW
+ POP R2
+ JC @+5
+ CDR
+ JP @+4
+ STD 1
+ LD R6
+ STD 22
+ SBP
+ SHL 1
+ OR R6
+ PUSH R2
+ LD R2
+ STD 22
+ SBW
+ POP R2
+ PUSH R5
+ PUSH R4
+ STD 0x7F
+ IDC
+ DECR
+ JZ @+4
+ JP @-150
+ STD -4
+ SSP
+ RET
+
+__end:
+
+The file 'floatapp.hex' was compiled successfully with 11371 bytes!
