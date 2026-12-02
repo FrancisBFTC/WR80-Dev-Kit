@@ -1825,6 +1825,10 @@ Stmt* parse_declaration() {
         if(!expect(TOK_SEMI, ERR_EXPECT_SEMI))
             return NULL;
     }
+    
+    // Reserva os bytes restantes do vetor no controle dos offsets locais.
+	if(scope != GLOBAL && is_array)
+	    stack_i += total_size - type;
 
     return s;
 }
@@ -2279,6 +2283,58 @@ void emit_div_word_routine(void){
 }
 
 void gen_math(AST *node, bool is_assign, int rx, int type){
+    
+    // -------------------------------------------------
+    // ENDEREÇO DE VETOR BYTE GLOBAL + ÍNDICE
+    // -------------------------------------------------
+
+    bool byte_array_address_add = false;
+
+    if(type == NODE_ADD &&
+       expression_width == WIDTH_WORD &&
+       node->left &&
+       node->left->type == NODE_ADDRESS &&
+       node->left->right &&
+       node->left->right->ident){
+
+        int var = find_vars(node->left->right->ident);
+
+        if(var != -1){
+            byte_array_address_add =
+                scope_var->var[var].scope == GLOBAL &&
+                scope_var->var[var].is_array &&
+                scope_var->var[var].type == TYPE_BYTE;
+        }
+    }
+
+    if(byte_array_address_add){
+
+        ExprWidth index_width = infer_eval_width(node->right);
+
+        // Calcula o índice na sua largura natural.
+        expression_width = index_width;
+
+        gen(node->right, is_assign, rx);
+
+        // BYTE -> WORD: extensão com zero.
+        if(index_width == WIDTH_BYTE)
+            gen_zero_extend_word(rx);
+
+        // A partir daqui, a operação é WORD.
+        expression_width = WIDTH_WORD;
+
+        EMIT_CODE(" LD R%d\r\n", rx);
+
+        gen(node->left, is_assign, rx + 1);
+
+        EMIT_CODE(" ADD R%d\r\n", rx);
+
+        operate_high_part(rx, NODE_ADD);
+
+        ctx.RX = rx;
+
+        return;
+    }
     
     // Multiplicação WORD
     if(type == NODE_MUL && expression_width == WIDTH_WORD){

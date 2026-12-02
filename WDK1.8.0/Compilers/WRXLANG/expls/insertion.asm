@@ -4,8 +4,6 @@ UNSIGNED:
  DB 0
 SIGNED:
  DB 1
-vector:
- DW 0x0032, 0x0028, 0x001E, 0x0014, 0x000A
 
 __main:
  PUSHB
@@ -15,21 +13,7 @@ __main:
  PUSH R0
  STD 0x05
  PUSHD
- CALL ShowVector
- LD R0
- STD -1
- SSP
- STL R0
- STD 0x05
- PUSHD
  CALL InsertionSort
- LD R0
- STD -1
- SSP
- STL R0
- STD 0x05
- PUSHD
- CALL ShowVector
  LD R0
  STD -1
  SSP
@@ -1461,21 +1445,25 @@ InsertionSort:
 
  PUSH R0
 
- STD 1
- SSP
- STD 0x01
- LD R2
- STD 2
- SBW
- STD 1
+ STD 10
  SSP
  STD 0x00
+ PUSHD
+ STD 0x32
+ LD R0
+ CDR
+ PUSHD
+ STL R0
  LD R2
  STD 3
  SBW
+ POPD
+ LD R2
  STD 2
- SSP
+ SBW
  STD 0x00
+ PUSHD
+ STD 0x28
  LD R0
  CDR
  PUSHD
@@ -1487,11 +1475,79 @@ InsertionSort:
  LD R2
  STD 4
  SBW
+ STD 0x00
+ PUSHD
+ STD 0x1E
+ LD R0
+ CDR
+ PUSHD
+ STL R0
+ LD R2
+ STD 7
+ SBW
+ POPD
+ LD R2
+ STD 6
+ SBW
+ STD 0x00
+ PUSHD
+ STD 0x14
+ LD R0
+ CDR
+ PUSHD
+ STL R0
+ LD R2
+ STD 9
+ SBW
+ POPD
+ LD R2
+ STD 8
+ SBW
+ STD 0x00
+ PUSHD
+ STD 0x0A
+ LD R0
+ CDR
+ PUSHD
+ STL R0
+ LD R2
+ STD 11
+ SBW
+ POPD
+ LD R2
+ STD 10
+ SBW
+ STD 1
+ SSP
+ STD 0x01
+ LD R2
+ STD 12
+ SBW
+ STD 1
+ SSP
+ STD 0x00
+ LD R2
+ STD 13
+ SBW
+ STD 2
+ SSP
+ STD 0x00
+ LD R0
+ CDR
+ PUSHD
+ STL R0
+ LD R2
+ STD 15
+ SBW
+ POPD
+ LD R2
+ STD 14
+ SBW
 while_begin_39:
  STD 4
  ABP
  LD R0
- STD 2
+ STD 12
  SBP
  BT R0
  JC @+6
@@ -1499,128 +1555,56 @@ while_begin_39:
  JP @+3
  CDR
  JZ while_end_40
- STD 2
+ STD 12
  SBP
- LD R0
- CDR
- PUSHD
- STL R0
  SHL 1
  LD R0
- JC @+5
- CDR
- JP @+4
- STD 1
- LD R1
- POPD
- SHL 1
- OR R1
- PUSHD
- STL R0
- LD R0
- STD vector::8
- PUSHD
- STD vector::0
+ STD 2
  ADD R0
- JC @+10
- LD R0
- POPD
- POP R1
- ADD R1
+ LD R1
+ SBP
  PUSHD
- STL R0
- JP @+12
- LD R0
- STD 0x80
- IDC
- POPD
- INCR
- POP R1
- ADD R1
- PUSHD
- STL R0
- OUT P1
- POPD
- OUT P0
- STD 0x01
+ STD 0x49
  IDC
  INCR
- IN P2
- PUSHD
- DECR
- IN P2
- LD R2
- STD 5
- SBW
- POPD
- LD R2
- STD 4
- SBW
- STD 2
+ STL R1
  SBP
  LD R2
- STD 3
+ STD 15
+ SBW
+ POPD
+ LD R2
+ STD 14
+ SBW
+ STD 12
+ SBP
+ LD R2
+ STD 13
  SBW
 while_begin_41:
- STD 4
+ STD 14
  SBP
  PUSHD
- STD 5
+ STD 15
  SBP
  LD R0
  STD 0x01
  LD R1
- STD 3
+ STD 13
  SBP
  SUB R1
- LD R1
- CDR
- PUSHD
- STL R1
  SHL 1
  LD R1
- JC @+5
- CDR
- JP @+4
- STD 1
- LD R2
- POPD
- SHL 1
- OR R2
- PUSHD
- STL R1
- LD R1
- STD vector::8
- PUSHD
- STD vector::0
+ STD 2
  ADD R1
- JC @+10
- LD R1
- POPD
- POP R2
- ADD R2
+ LD R2
+ SBP
  PUSHD
- STL R1
- JP @+12
- LD R1
- STD 0x80
- IDC
- POPD
- INCR
- POP R2
- ADD R2
- PUSHD
- STL R1
- OUT P1
- POPD
- OUT P0
- STD 0x01
+ STD 0x52
  IDC
  INCR
- IN P2
- PUSHD
- DECR
- IN P2
+ STL R2
+ SBP
  BT R0
  JC @+5
  CDR
@@ -1642,7 +1626,7 @@ while_begin_41:
  LD R0
  STD 0x00
  LD R1
- STD 3
+ STD 13
  SBP
  BT R1
  JC @+5
@@ -1656,219 +1640,88 @@ while_begin_41:
  JZ while_end_42
  STD 0x01
  LD R0
- STD 3
+ STD 13
  SBP
  SUB R0
- LD R0
- CDR
- PUSHD
- STL R0
  SHL 1
  LD R0
- JC @+5
- CDR
- JP @+4
- STD 1
- LD R1
- POPD
- SHL 1
- OR R1
- PUSHD
- STL R0
- LD R0
- STD vector::8
- PUSHD
- STD vector::0
+ STD 2
  ADD R0
- JC @+10
- LD R0
- POPD
- POP R1
- ADD R1
- PUSHD
- STL R0
- JP @+12
- LD R0
- STD 0x80
- IDC
- POPD
- INCR
- POP R1
- ADD R1
- PUSHD
- STL R0
- OUT P1
- POPD
- OUT P0
- STD 0x01
- IDC
- INCR
- IN P2
- PUSHD
- DECR
- IN P2
- PUSHD
- STD 3
+ LD R1
  SBP
- LD R0
- CDR
  PUSHD
- STL R0
- SHL 1
- LD R0
- JC @+5
- CDR
- JP @+4
- STD 1
- LD R1
- POPD
- SHL 1
- OR R1
- PUSHD
- STL R0
- LD R0
- STD vector::8
- PUSHD
- STD vector::0
- ADD R0
- JC @+10
- LD R0
- POPD
- POP R1
- ADD R1
- PUSHD
- STL R0
- JP @+12
- LD R0
- STD 0x80
+ STD 0x49
  IDC
- POPD
  INCR
- POP R1
- ADD R1
+ STL R1
+ SBP
  PUSHD
- STL R0
- PUSHD
- POPD
- OUT P1
- POPD
- OUT P0
- STD 0x01
- IDC
- POPD
- OUT P2
- INCR
- POPD
- OUT P2
- STD 0x01
+ STD 13
+ SBP
+ SHL 1
  LD R0
  STD 3
+ ADD R0
+ PUSHD
+ STD 0x80
+ IDC
+ POP R0
+ POP R2
+ STL R0
+ SBW
+ POP R2
+ DECR
+ SBW
+ STD 0x01
+ LD R0
+ STD 13
  SBP
  SUB R0
  LD R2
- STD 3
+ STD 13
  SBW
  JP while_begin_41
 while_end_42:
- STD 4
+ STD 14
  SBP
  PUSHD
- STD 5
+ STD 15
  SBP
  PUSHD
+ STD 13
+ SBP
+ SHL 1
+ LD R0
  STD 3
- SBP
- LD R0
- CDR
- PUSHD
- STL R0
- SHL 1
- LD R0
- JC @+5
- CDR
- JP @+4
- STD 1
- LD R1
- POPD
- SHL 1
- OR R1
- PUSHD
- STL R0
- LD R0
- STD vector::8
- PUSHD
- STD vector::0
  ADD R0
- JC @+10
- LD R0
- POPD
- POP R1
- ADD R1
  PUSHD
- STL R0
- JP @+12
- LD R0
  STD 0x80
  IDC
- POPD
- INCR
- POP R1
- ADD R1
- PUSHD
+ POP R0
+ POP R2
  STL R0
- PUSHD
- POPD
- OUT P1
- POPD
- OUT P0
- STD 0x01
- IDC
- POPD
- OUT P2
- INCR
- POPD
- OUT P2
+ SBW
+ POP R2
+ DECR
+ SBW
  STD 0x01
  LD R0
- STD 2
+ STD 12
  SBP
  ADD R0
  LD R2
- STD 2
+ STD 12
  SBW
  JP while_begin_39
 while_end_40:
-
-__InsertionSort_end:
- LD R0
- STD -4
- SSP
- STL R0
-
- POP R0
-
- PUSHB
- POPS
- POPB
- RET
-
-ShowVector:
- PUSHB
- PUSHS
- POPB
-
- PUSH R0
-
- STD 1
- SSP
  STD 0x00
  LD R2
- STD 2
+ STD 12
  SBW
 while_begin_43:
  STD 0x05
  LD R0
- STD 2
+ STD 12
  SBP
  BT R0
  JC @+6
@@ -1876,56 +1729,20 @@ while_begin_43:
  JP @+3
  CDR
  JZ while_end_44
- STD 2
+ STD 12
  SBP
- LD R0
- CDR
- PUSHD
- STL R0
  SHL 1
  LD R0
- JC @+5
- CDR
- JP @+4
- STD 1
- LD R1
- POPD
- SHL 1
- OR R1
- PUSHD
- STL R0
- LD R0
- STD vector::8
- PUSHD
- STD vector::0
+ STD 2
  ADD R0
- JC @+10
- LD R0
- POPD
- POP R1
- ADD R1
+ LD R1
+ SBP
  PUSHD
- STL R0
- JP @+12
- LD R0
- STD 0x80
- IDC
- POPD
- INCR
- POP R1
- ADD R1
- PUSHD
- STL R0
- OUT P1
- POPD
- OUT P0
- STD 0x01
+ STD 0x49
  IDC
  INCR
- IN P2
- PUSHD
- DECR
- IN P2
+ STL R1
+ SBP
  PUSHD
  JP @+6
  DB "%d ",0
@@ -1940,11 +1757,11 @@ while_begin_43:
  STL R0
  STD 0x01
  LD R0
- STD 2
+ STD 12
  SBP
  ADD R0
  LD R2
- STD 2
+ STD 12
  SBW
  JP while_begin_43
 while_end_44:
@@ -1960,9 +1777,9 @@ while_end_44:
  SSP
  STL R0
 
-__ShowVector_end:
+__InsertionSort_end:
  LD R0
- STD -1
+ STD -14
  SSP
  STL R0
 
@@ -2110,4 +1927,4 @@ _wrx_div:
 
 __end:
 
-The file 'insertion.hex' was compiled successfully with 8336 bytes!
+The file 'insertion.hex' was compiled successfully with 7674 bytes!

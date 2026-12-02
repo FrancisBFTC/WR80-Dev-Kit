@@ -1,8 +1,7 @@
 include "..\..\..\Libraries\SYS8\WRX\iosys.w"
 
-word vector[5] = {50, 40, 30, 20, 10};
-
 byte InsertionSort(byte size){
+	word vector[5] = {50, 40, 30, 20, 10};
 	byte i = 1;
 	byte j = 0;
 	word key = 0;
@@ -18,8 +17,16 @@ byte InsertionSort(byte size){
 		vector[j] = key;
 		i = i + 1;
 	}
+	
+	i = 0;
+	while(i < 5){
+		print("%d ", vector[i]);
+		i = i + 1;
+	}
+	print("\n");
 }
 
+/*
 byte ShowVector(byte size){
 	byte i = 0;
 	while(i < 5){
@@ -28,7 +35,8 @@ byte ShowVector(byte size){
 	}
 	print("\n");
 }
+*/
 
-ShowVector(5);
+//ShowVector(5);
 InsertionSort(5);
-ShowVector(5);
+//ShowVector(5);
