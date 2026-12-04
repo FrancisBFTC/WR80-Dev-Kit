@@ -1384,6 +1384,7 @@ Stmt* parse_if() {
     
 	if (!expect(TOK_RPAREN, ERR_EXPECT_RPAREN))	return NULL;
 
+	int previous_stack_i = stack_i;
 	enter_scope(PARSER, STMT_IF);
     Stmt *s = calloc(1, sizeof(Stmt));
     s->type = STMT_IF;
@@ -1398,8 +1399,10 @@ Stmt* parse_if() {
     	return NULL;
 	}
 	leave_scope();
+	stack_i = previous_stack_i;
 
     if (match(TOK_ELSE)){
+    	int previous_stack_i = stack_i;
     	enter_scope(PARSER, STMT_IF);
     	 s->else_branch = parse_statement();
     	 if(!s->else_branch){
@@ -1410,6 +1413,7 @@ Stmt* parse_if() {
 	    	return NULL;
 		}
 		leave_scope();
+		stack_i = previous_stack_i;
 	}
     else
         s->else_branch = NULL;
@@ -1427,6 +1431,7 @@ Stmt* parse_while() {
     
     if(!expect(TOK_RPAREN, ERR_EXPECT_RPAREN)) return NULL;
 
+	int previous_stack_i = stack_i;
 	enter_scope(PARSER, STMT_WHILE);
     Stmt *s = calloc(1, sizeof(Stmt));
     s->type = STMT_WHILE;
@@ -1435,6 +1440,7 @@ Stmt* parse_while() {
     if(!s->body)
     	if(!expect(TOK_SEMI, ERR_EXPECT_SEMI)) return NULL;
     leave_scope();
+    stack_i = previous_stack_i;
     
     s->next = NULL;
     return s;

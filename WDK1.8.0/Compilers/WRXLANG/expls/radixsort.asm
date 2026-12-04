@@ -1302,15 +1302,15 @@ else_34:
  PUSHD
  STL R0
  LD R2
- STD 12
+ STD 7
  SBW
  POPD
  LD R2
- STD 11
+ STD 6
  SBW
  STD 2
  SSP
- STD 12
+ STD 7
  SBP
  LD R0
  STD 6
@@ -1323,16 +1323,16 @@ else_34:
  STL R1
  ABP
  LD R2
- STD 14
+ STD 9
  SBW
  POPD
  LD R2
- STD 13
+ STD 8
  SBW
- STD 13
+ STD 8
  SBP
  PUSHD
- STD 14
+ STD 9
  SBP
  PUSHD
  CALL puts
@@ -1921,11 +1921,11 @@ while_begin_48:
  DIV R0
  STL R0
  LD R2
- STD 24
+ STD 23
  SBW
  STD 0x01
  LD R0
- STD 24
+ STD 23
  SBP
  LD R1
  STD 13
@@ -1933,7 +1933,7 @@ while_begin_48:
  SBP
  SUB R0
  PUSHD
- STD 24
+ STD 23
  SBP
  LD R0
  STD 13
@@ -1945,14 +1945,14 @@ while_begin_48:
  SBW
  STD 1
  SSP
- STD 24
+ STD 23
  SBP
  LD R0
  STD 13
  ADD R0
  SBP
  LD R2
- STD 25
+ STD 24
  SBW
  STD 12
  SBP
@@ -1987,7 +1987,7 @@ while_begin_48:
  OUT P0
  IN P2
  PUSHD
- STD 25
+ STD 24
  SBP
  LD R0
  STD 4
