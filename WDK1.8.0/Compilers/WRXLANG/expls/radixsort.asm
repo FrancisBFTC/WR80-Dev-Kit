@@ -5,7 +5,7 @@ UNSIGNED:
 SIGNED:
  DB 1
 numeros:
- DB 170, 45, 75, 90, 80, 24, 2, 66
+ DW 0x00AA, 0x002D, 0x004B, 0x0385, 0x0334, 0x0018, 0x0002, 0x0042
 
 __main:
  PUSHB
@@ -528,11 +528,16 @@ while_begin_11:
  POP R3
  POP R6
  CALL _wrx_div
- STD 22
+ STD 8
  SBP
  PUSHD
- STD 23
+ STD 9
  SBP
+ PUSHD
+ STD 2
+ SSP
+ POPB
+ POPD
  LD R2
  STD 5
  SBW
@@ -578,17 +583,22 @@ endif_13:
  CALL _wrx_div
  STL R5
  LD R2
- STD 22
+ STD 8
  SBW
  STL R4
  LD R2
- STD 23
+ STD 9
  SBW
- STD 22
+ STD 8
  SBP
  PUSHD
- STD 23
+ STD 9
  SBP
+ PUSHD
+ STD 2
+ SSP
+ POPB
+ POPD
  LD R2
  STD -4
  SBW
@@ -611,11 +621,16 @@ endif_13:
  POP R3
  POP R6
  CALL _wrx_div
- STD 22
+ STD 8
  SBP
  PUSHD
- STD 23
+ STD 9
  SBP
+ PUSHD
+ STD 2
+ SSP
+ POPB
+ POPD
  LD R2
  STD 3
  SBW
@@ -1461,11 +1476,23 @@ RadixSort:
 
  PUSH R0
 
- STD 1
+ STD 2
  SSP
  STD 0x00
  LD R0
  CDR
+ PUSHD
+ STL R0
+ SHL 1
+ LD R0
+ JC @+5
+ CDR
+ JP @+4
+ STD 1
+ LD R1
+ POPD
+ SHL 1
+ OR R1
  PUSHD
  STL R0
  LD R0
@@ -1493,61 +1520,159 @@ RadixSort:
  OUT P1
  POPD
  OUT P0
- IN P2
- LD R2
- STD 2
- SBW
- STD 1
- SSP
  STD 0x01
+ IDC
+ INCR
+ IN P2
+ PUSHD
+ DECR
+ IN P2
  LD R2
  STD 3
  SBW
- STD 8
- SSP
- STD 0x00
+ POPD
  LD R2
- STD 4
+ STD 2
  SBW
- STD 0x00
+ STD 2
+ SSP
+ STD 0x01
+ LD R0
+ CDR
+ PUSHD
+ STL R0
  LD R2
  STD 5
  SBW
+ POPD
+ LD R2
+ STD 4
+ SBW
+ STD 16
+ SSP
  STD 0x00
+ PUSHD
+ STD 0x00
+ LD R0
+ CDR
+ PUSHD
+ STL R0
+ LD R2
+ STD 7
+ SBW
+ POPD
  LD R2
  STD 6
  SBW
  STD 0x00
- LD R2
- STD 7
- SBW
+ PUSHD
  STD 0x00
+ LD R0
+ CDR
+ PUSHD
+ STL R0
+ LD R2
+ STD 9
+ SBW
+ POPD
  LD R2
  STD 8
  SBW
  STD 0x00
- LD R2
- STD 9
- SBW
+ PUSHD
  STD 0x00
+ LD R0
+ CDR
+ PUSHD
+ STL R0
+ LD R2
+ STD 11
+ SBW
+ POPD
  LD R2
  STD 10
  SBW
  STD 0x00
+ PUSHD
+ STD 0x00
+ LD R0
+ CDR
+ PUSHD
+ STL R0
  LD R2
- STD 11
+ STD 13
+ SBW
+ POPD
+ LD R2
+ STD 12
+ SBW
+ STD 0x00
+ PUSHD
+ STD 0x00
+ LD R0
+ CDR
+ PUSHD
+ STL R0
+ LD R2
+ STD 15
+ SBW
+ POPD
+ LD R2
+ STD 14
+ SBW
+ STD 0x00
+ PUSHD
+ STD 0x00
+ LD R0
+ CDR
+ PUSHD
+ STL R0
+ LD R2
+ STD 17
+ SBW
+ POPD
+ LD R2
+ STD 16
+ SBW
+ STD 0x00
+ PUSHD
+ STD 0x00
+ LD R0
+ CDR
+ PUSHD
+ STL R0
+ LD R2
+ STD 19
+ SBW
+ POPD
+ LD R2
+ STD 18
+ SBW
+ STD 0x00
+ PUSHD
+ STD 0x00
+ LD R0
+ CDR
+ PUSHD
+ STL R0
+ LD R2
+ STD 21
+ SBW
+ POPD
+ LD R2
+ STD 20
  SBW
  STD 1
  SSP
  STD 0x01
  LD R2
- STD 12
+ STD 22
  SBW
 while_begin_39:
  STD 4
  ABP
  LD R0
- STD 12
+ STD 22
  SBP
  BT R0
  JC @+6
@@ -1557,11 +1682,26 @@ while_begin_39:
  JZ while_end_40
  STD 2
  SBP
+ PUSHD
+ STD 3
+ SBP
  LD R0
- STD 12
+ STD 22
  SBP
  LD R1
  CDR
+ PUSHD
+ STL R1
+ SHL 1
+ LD R1
+ JC @+5
+ CDR
+ JP @+4
+ STD 1
+ LD R2
+ POPD
+ SHL 1
+ OR R2
  PUSHD
  STL R1
  LD R1
@@ -1589,6 +1729,12 @@ while_begin_39:
  OUT P1
  POPD
  OUT P0
+ STD 0x01
+ IDC
+ INCR
+ IN P2
+ PUSHD
+ DECR
  IN P2
  BT R0
  JC @+5
@@ -1596,11 +1742,33 @@ while_begin_39:
  JP @+6
  JZ @-3
  STD 1
+ LD R0
+ POPD
+ POP R1
+ BT R1
+ JZ @+9
+ STD 1
+ JC @+6
+ CDR
+ JP @+3
+ STL R0
  JZ endif_41
- STD 12
+ STD 22
  SBP
  LD R0
  CDR
+ PUSHD
+ STL R0
+ SHL 1
+ LD R0
+ JC @+5
+ CDR
+ JP @+4
+ STD 1
+ LD R1
+ POPD
+ SHL 1
+ OR R1
  PUSHD
  STL R0
  LD R0
@@ -1628,90 +1796,135 @@ while_begin_39:
  OUT P1
  POPD
  OUT P0
+ STD 0x01
+ IDC
+ INCR
  IN P2
+ PUSHD
+ DECR
+ IN P2
+ LD R2
+ STD 3
+ SBW
+ POPD
  LD R2
  STD 2
  SBW
 endif_41:
  STD 0x01
  LD R0
- STD 12
+ STD 22
  SBP
  ADD R0
  LD R2
- STD 12
+ STD 22
  SBW
  JP while_begin_39
 while_end_40:
 while_begin_42:
  STD 0x00
+ PUSHD
+ STD 0x00
  LD R0
  PUSH R0
+ STD 4
+ SBP
+ PUSHD
+ STD 5
+ SBP
+ LD R0
+ PUSHD
+ STD 2
+ SBP
+ PUSHD
  STD 3
  SBP
  LD R1
- STD 2
- SBP
- DIV R1
+ POP R2
+ POP R3
+ POP R6
+ CALL _wrx_div
  POP R0
+ STD 8
+ SBP
+ PUSHD
+ STD 9
+ SBP
+ PUSHD
+ STD 3
+ SSP
+ POPB
+ STD -1
+ SSP
+ POPD
  BT R0
  JC @+5
  CDR
  JP @+6
  JZ @-3
  STD 1
+ LD R0
+ POPD
+ POP R1
+ BT R1
+ JZ @+9
+ STD 1
+ JC @+6
+ CDR
+ JP @+3
+ STL R0
  JZ while_end_43
  STD 10
  SSP
  STD 0x00
  LD R2
- STD 13
+ STD 23
  SBW
  STD 0x00
  LD R2
- STD 14
+ STD 24
  SBW
  STD 0x00
  LD R2
- STD 15
+ STD 25
  SBW
  STD 0x00
  LD R2
- STD 16
+ STD 26
  SBW
  STD 0x00
  LD R2
- STD 17
+ STD 27
  SBW
  STD 0x00
  LD R2
- STD 18
+ STD 28
  SBW
  STD 0x00
  LD R2
- STD 19
+ STD 29
  SBW
  STD 0x00
  LD R2
- STD 20
+ STD 30
  SBW
  STD 0x00
  LD R2
- STD 21
+ STD 31
+ SBW
+ STD 0x00
+ LD R2
+ STD 32
  SBW
  STD 0x00
  LD R2
  STD 22
  SBW
- STD 0x00
- LD R2
- STD 12
- SBW
 while_begin_44:
  STD 4
  ABP
  LD R0
- STD 12
+ STD 22
  SBP
  BT R0
  JC @+6
@@ -1719,18 +1932,37 @@ while_begin_44:
  JP @+3
  CDR
  JZ while_end_45
- STD 1
+ STD 2
  SSP
+ STD 0x00
+ PUSHD
  STD 0x0A
  LD R0
+ PUSHD
  PUSH R0
- STD 3
+ STD 4
  SBP
- LD R1
- STD 12
+ PUSHD
+ STD 5
+ SBP
+ LD R0
+ PUSHD
+ STD 22
  SBP
  LD R2
  CDR
+ PUSHD
+ STL R2
+ SHL 1
+ LD R2
+ JC @+5
+ CDR
+ JP @+4
+ STD 1
+ LD R3
+ POPD
+ SHL 1
+ OR R3
  PUSHD
  STL R2
  LD R2
@@ -1758,28 +1990,75 @@ while_begin_44:
  OUT P1
  POPD
  OUT P0
+ STD 0x01
+ IDC
+ INCR
  IN P2
- DIV R1
+ PUSHD
+ DECR
+ IN P2
+ LD R1
+ POP R2
+ POP R3
+ POP R6
+ CALL _wrx_div
  POP R0
- DIV R0
- STL R0
+ STD 8
+ SBP
+ PUSHD
+ STD 9
+ SBP
+ PUSHD
+ STD 3
+ SSP
+ POPB
+ STD -1
+ SSP
+ POPD
+ LD R1
+ POP R2
+ POP R3
+ POP R6
+ CALL _wrx_div
+ STL R5
  LD R2
- STD 23
+ STD 8
+ SBW
+ STL R4
+ LD R2
+ STD 9
+ SBW
+ STD 8
+ SBP
+ PUSHD
+ STD 9
+ SBP
+ PUSHD
+ STD 2
+ SSP
+ POPB
+ POPD
+ LD R2
+ STD 34
+ SBW
+ POPD
+ LD R2
+ STD 33
  SBW
  STD 0x01
  LD R0
- STD 23
+ STD 34
  SBP
  LD R1
- STD 13
+ STD 23
  ADD R1
  SBP
  ADD R0
  PUSHD
- STD 23
+ STD 34
  SBP
  LD R0
- STD 13
+ STD 23
  ADD R0
  PUSHD
  POP R0
@@ -1788,24 +2067,24 @@ while_begin_44:
  SBW
  STD 0x01
  LD R0
- STD 12
+ STD 22
  SBP
  ADD R0
  LD R2
- STD 12
+ STD 22
  SBW
- STD -1
+ STD -2
  SSP
  JP while_begin_44
 while_end_45:
  STD 0x01
  LD R2
- STD 12
+ STD 22
  SBW
 while_begin_46:
  STD 0x0A
  LD R0
- STD 12
+ STD 22
  SBP
  BT R0
  JC @+6
@@ -1815,26 +2094,26 @@ while_begin_46:
  JZ while_end_47
  STD 0x01
  LD R0
- STD 12
+ STD 22
  SBP
  SUB R0
  LD R0
- STD 13
+ STD 23
  ADD R0
  SBP
  LD R0
- STD 12
+ STD 22
  SBP
  LD R1
- STD 13
+ STD 23
  ADD R1
  SBP
  ADD R0
  PUSHD
- STD 12
+ STD 22
  SBP
  LD R0
- STD 13
+ STD 23
  ADD R0
  PUSHD
  POP R0
@@ -1843,23 +2122,23 @@ while_begin_46:
  SBW
  STD 0x01
  LD R0
- STD 12
+ STD 22
  SBP
  ADD R0
  LD R2
- STD 12
+ STD 22
  SBW
  JP while_begin_46
 while_end_47:
  STD 4
  ABP
  LD R2
- STD 12
+ STD 22
  SBW
 while_begin_48:
  STD 0x00
  LD R0
- STD 12
+ STD 22
  SBP
  BT R0
  JC @+5
@@ -1870,24 +2149,43 @@ while_begin_48:
  JZ while_end_49
  STD 0x01
  LD R0
- STD 12
+ STD 22
  SBP
  SUB R0
  LD R2
- STD 12
+ STD 22
  SBW
  STD 1
  SSP
+ STD 0x00
+ PUSHD
  STD 0x0A
  LD R0
+ PUSHD
  PUSH R0
- STD 3
+ STD 4
  SBP
- LD R1
- STD 12
+ PUSHD
+ STD 5
+ SBP
+ LD R0
+ PUSHD
+ STD 22
  SBP
  LD R2
  CDR
+ PUSHD
+ STL R2
+ SHL 1
+ LD R2
+ JC @+5
+ CDR
+ JP @+4
+ STD 1
+ LD R3
+ POPD
+ SHL 1
+ OR R3
  PUSHD
  STL R2
  LD R2
@@ -1915,28 +2213,71 @@ while_begin_48:
  OUT P1
  POPD
  OUT P0
+ STD 0x01
+ IDC
+ INCR
  IN P2
- DIV R1
+ PUSHD
+ DECR
+ IN P2
+ LD R1
+ POP R2
+ POP R3
+ POP R6
+ CALL _wrx_div
  POP R0
- DIV R0
- STL R0
+ STD 8
+ SBP
+ PUSHD
+ STD 9
+ SBP
+ PUSHD
+ STD 3
+ SSP
+ POPB
+ STD -1
+ SSP
+ POPD
+ LD R1
+ POP R2
+ POP R3
+ POP R6
+ CALL _wrx_div
+ STL R5
  LD R2
- STD 23
+ STD 8
+ SBW
+ STL R4
+ LD R2
+ STD 9
+ SBW
+ STD 8
+ SBP
+ PUSHD
+ STD 9
+ SBP
+ PUSHD
+ STD 2
+ SSP
+ POPB
+ POPD
+ LD R2
+ STD 33
  SBW
  STD 0x01
  LD R0
- STD 23
+ STD 33
  SBP
  LD R1
- STD 13
+ STD 23
  ADD R1
  SBP
  SUB R0
  PUSHD
- STD 23
+ STD 33
  SBP
  LD R0
- STD 13
+ STD 23
  ADD R0
  PUSHD
  POP R0
@@ -1945,19 +2286,31 @@ while_begin_48:
  SBW
  STD 1
  SSP
- STD 23
+ STD 33
  SBP
  LD R0
- STD 13
+ STD 23
  ADD R0
  SBP
  LD R2
- STD 24
+ STD 34
  SBW
- STD 12
+ STD 22
  SBP
  LD R0
  CDR
+ PUSHD
+ STL R0
+ SHL 1
+ LD R0
+ JC @+5
+ CDR
+ JP @+4
+ STD 1
+ LD R1
+ POPD
+ SHL 1
+ OR R1
  PUSHD
  STL R0
  LD R0
@@ -1985,17 +2338,29 @@ while_begin_48:
  OUT P1
  POPD
  OUT P0
+ STD 0x01
+ IDC
+ INCR
  IN P2
  PUSHD
- STD 24
+ DECR
+ IN P2
+ PUSHD
+ STD 34
  SBP
+ SHL 1
  LD R0
- STD 4
+ STD 7
  ADD R0
  PUSHD
+ STD 0x80
+ IDC
  POP R0
  POP R2
  STL R0
+ SBW
+ POP R2
+ DECR
  SBW
  STD -2
  SSP
@@ -2003,13 +2368,13 @@ while_begin_48:
 while_end_49:
  STD 0x00
  LD R2
- STD 12
+ STD 22
  SBW
 while_begin_50:
  STD 4
  ABP
  LD R0
- STD 12
+ STD 22
  SBP
  BT R0
  JC @+6
@@ -2017,17 +2382,37 @@ while_begin_50:
  JP @+3
  CDR
  JZ while_end_51
- STD 12
+ STD 22
  SBP
+ SHL 1
  LD R0
- STD 4
+ STD 6
  ADD R0
+ LD R1
  SBP
  PUSHD
- STD 12
+ STD 0x49
+ IDC
+ INCR
+ STL R1
+ SBP
+ PUSHD
+ STD 22
  SBP
  LD R0
  CDR
+ PUSHD
+ STL R0
+ SHL 1
+ LD R0
+ JC @+5
+ CDR
+ JP @+4
+ STD 1
+ LD R1
+ POPD
+ SHL 1
+ OR R1
  PUSHD
  STL R0
  LD R0
@@ -2057,25 +2442,56 @@ while_begin_50:
  OUT P1
  POPD
  OUT P0
+ STD 0x01
+ IDC
+ POPD
+ OUT P2
+ INCR
  POPD
  OUT P2
  STD 0x01
  LD R0
- STD 12
+ STD 22
  SBP
  ADD R0
  LD R2
- STD 12
+ STD 22
  SBW
  JP while_begin_50
 while_end_51:
+ STD 0x00
+ PUSHD
  STD 0x0A
  LD R0
- STD 3
+ PUSHD
+ STD 4
  SBP
- MUL R0
+ PUSHD
+ STD 5
+ SBP
+ LD R1
+ POP R2
+ POP R3
+ STL R1
+ MUL R3
+ LD R4
+ STL R0
+ LD R5
+ STL R2
+ MUL R3
+ ADD R5
+ LD R5
+ POPD
+ MUL R1
+ ADD R5
+ PUSHD
+ STL R4
  LD R2
- STD 3
+ STD 5
+ SBW
+ POPD
+ LD R2
+ STD 4
  SBW
  STD -10
  SSP
@@ -2084,7 +2500,7 @@ while_end_43:
 
 __RadixSort_end:
  LD R0
- STD -11
+ STD -21
  SSP
  STL R0
 
@@ -2126,6 +2542,18 @@ while_begin_52:
  CDR
  PUSHD
  STL R0
+ SHL 1
+ LD R0
+ JC @+5
+ CDR
+ JP @+4
+ STD 1
+ LD R1
+ POPD
+ SHL 1
+ OR R1
+ PUSHD
+ STL R0
  LD R0
  STD numeros::8
  PUSHD
@@ -2151,17 +2579,23 @@ while_begin_52:
  OUT P1
  POPD
  OUT P0
+ STD 0x01
+ IDC
+ INCR
  IN P2
  PUSHD
- JP @+6
- DB "%u ",0
- STD (@-4) >> 8
+ DECR
+ IN P2
  PUSHD
- STD (@-7) & 0xFF
+ JP @+7
+ DB "%wu ",0
+ STD (@-5) >> 8
+ PUSHD
+ STD (@-8) & 0xFF
  PUSHD
  CALL print
  LD R0
- STD -3
+ STD -4
  SSP
  STL R0
  STD 0x01
@@ -2200,6 +2634,9 @@ __ShowVector_end:
  RET
 
 _wrx_div:
+ PUSHB
+ PUSHS
+ POPB
  STD 16
  LD R7
  STD 0x80
@@ -2231,11 +2668,11 @@ _wrx_div:
  PUSH R2
  STL R5
  LD R2
- STD 20
+ STD 6
  SBW
  STL R4
  LD R2
- STD 21
+ STD 7
  SBW
  POP R2
  POP R0
@@ -2287,10 +2724,10 @@ _wrx_div:
  STL R6
  LD R3
  JC @+14
- STD 21
+ STD 7
  SBP
  LD R4
- STD 20
+ STD 6
  SBP
  LD R5
  CDR
@@ -2298,7 +2735,7 @@ _wrx_div:
  JP @+5
  STD 1
  PUSHD
- STD 23
+ STD 9
  SBP
  SHL 1
  LD R6
@@ -2306,7 +2743,7 @@ _wrx_div:
  OR R6
  PUSH R2
  LD R2
- STD 23
+ STD 9
  SBW
  POP R2
  JC @+5
@@ -2314,13 +2751,13 @@ _wrx_div:
  JP @+4
  STD 1
  LD R6
- STD 22
+ STD 8
  SBP
  SHL 1
  OR R6
  PUSH R2
  LD R2
- STD 22
+ STD 8
  SBW
  POP R2
  PUSH R5
@@ -2330,10 +2767,10 @@ _wrx_div:
  DECR
  JZ @+4
  JP @-150
- STD -4
+ STD -6
  SSP
  RET
 
 __end:
 
-The file 'radixsort.hex' was compiled successfully with 9304 bytes!
+The file 'radixsort.hex' was compiled successfully with 11021 bytes!

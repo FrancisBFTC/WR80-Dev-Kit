@@ -1,10 +1,10 @@
 include "..\..\..\Libraries\SYS8\WRX\iosys.w"
 
-byte numeros[8] = {170, 45, 75, 90, 80, 24, 2, 66};
+word numeros[8] = {170, 45, 75, 901, 820, 24, 2, 66};
 byte RadixSort(byte size){
-	byte maior = numeros[0];
-	byte exp = 1;
-	byte saida[8] = {0,0,0,0,0,0,0,0};
+	word maior = numeros[0];
+	word exp = 1;
+	word saida[8] = {0,0,0,0,0,0,0,0};
 	
 	byte i = 1;
 	while(i < size){
@@ -17,7 +17,7 @@ byte RadixSort(byte size){
 		byte contagem[10] = {0,0,0,0,0,0,0,0,0,0};
 		i = 0;
 		while(i < size){
-			byte digito = (numeros[i] / exp) % 10;
+			word digito = (numeros[i] / exp) % 10;
 			contagem[digito] = contagem[digito] + 1;
 			i = i + 1;
 		}
@@ -51,7 +51,7 @@ byte RadixSort(byte size){
 byte ShowVector(byte size){
 	byte i = 0;
 	while(i < size){
-		print("%u ", numeros[i]);
+		print("%wu ", numeros[i]);
 		i = i + 1;
 	}
 	print("\n");

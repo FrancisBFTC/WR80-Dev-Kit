@@ -2999,11 +2999,16 @@ test div-word-in-if {
 			" POP R3" &
 			" POP R6" &
 			" CALL _wrx_div" &
-			" STD 22" &
+			" STD 8" &
 			" SBP" &
 			" PUSHD" &
-			" STD 23" &
+			" STD 9" &
 			" SBP" &
+			" PUSHD" &
+			" STD 2" &
+			" SSP" &
+			" POPB" &
+			" POPD" &
 			" POP R1" &
 			" OR R1" &
 			" JZ else_0" &
@@ -3015,6 +3020,9 @@ test div-word-in-if {
 			" JP __end" &
 			"" &
 			"_wrx_div:" &
+			" PUSHB" &
+			" PUSHS" &
+			" POPB" &
 			" STD 16" &
 			" LD R7" &
 			" STD 0x80" &
@@ -3046,11 +3054,11 @@ test div-word-in-if {
 			" PUSH R2" &
 			" STL R5" &
 			" LD R2" &
-			" STD 20" &
+			" STD 6" &
 			" SBW" &
 			" STL R4" &
 			" LD R2" &
-			" STD 21" &
+			" STD 7" &
 			" SBW" &
 			" POP R2" &
 			" POP R0" &
@@ -3102,10 +3110,10 @@ test div-word-in-if {
 			" STL R6" &
 			" LD R3" &
 			" JC @+14" &
-			" STD 21" &
+			" STD 7" &
 			" SBP" &
 			" LD R4" &
-			" STD 20" &
+			" STD 6" &
 			" SBP" &
 			" LD R5" &
 			" CDR" &
@@ -3113,7 +3121,7 @@ test div-word-in-if {
 			" JP @+5" &
 			" STD 1" &
 			" PUSHD" &
-			" STD 23" &
+			" STD 9" &
 			" SBP" &
 			" SHL 1" &
 			" LD R6" &
@@ -3121,7 +3129,7 @@ test div-word-in-if {
 			" OR R6" &
 			" PUSH R2" &
 			" LD R2" &
-			" STD 23" &
+			" STD 9" &
 			" SBW" &
 			" POP R2" &
 			" JC @+5" &
@@ -3129,13 +3137,13 @@ test div-word-in-if {
 			" JP @+4" &
 			" STD 1" &
 			" LD R6" &
-			" STD 22" &
+			" STD 8" &
 			" SBP" &
 			" SHL 1" &
 			" OR R6" &
 			" PUSH R2" &
 			" LD R2" &
-			" STD 22" &
+			" STD 8" &
 			" SBW" &
 			" POP R2" &
 			" PUSH R5" &
@@ -3145,7 +3153,7 @@ test div-word-in-if {
 			" DECR" &
 			" JZ @+4" &
 			" JP @-150" &
-			" STD -4" &
+			" STD -6" &
 			" SSP" &
 			" RET" &
 			"" &
@@ -3208,11 +3216,16 @@ test div-word-in-byte-var {
 			" POP R3" &
 			" POP R6" &
 			" CALL _wrx_div" &
-			" STD 22" &
+			" STD 8" &
 			" SBP" &
 			" PUSHD" &
-			" STD 23" &
+			" STD 9" &
 			" SBP" &
+			" PUSHD" &
+			" STD 2" &
+			" SSP" &
+			" POPB" &
+			" POPD" &
 			" PUSHD" &
 			" STD C::8" &
 			" OUT P0" &
@@ -3234,6 +3247,9 @@ test div-word-in-byte-var {
 			" JP __end" &
 			"" &
 			"_wrx_div:" &
+			" PUSHB" &
+			" PUSHS" &
+			" POPB" &
 			" STD 16" &
 			" LD R7" &
 			" STD 0x80" &
@@ -3265,11 +3281,11 @@ test div-word-in-byte-var {
 			" PUSH R2" &
 			" STL R5" &
 			" LD R2" &
-			" STD 20" &
+			" STD 6" &
 			" SBW" &
 			" STL R4" &
 			" LD R2" &
-			" STD 21" &
+			" STD 7" &
 			" SBW" &
 			" POP R2" &
 			" POP R0" &
@@ -3321,10 +3337,10 @@ test div-word-in-byte-var {
 			" STL R6" &
 			" LD R3" &
 			" JC @+14" &
-			" STD 21" &
+			" STD 7" &
 			" SBP" &
 			" LD R4" &
-			" STD 20" &
+			" STD 6" &
 			" SBP" &
 			" LD R5" &
 			" CDR" &
@@ -3332,7 +3348,7 @@ test div-word-in-byte-var {
 			" JP @+5" &
 			" STD 1" &
 			" PUSHD" &
-			" STD 23" &
+			" STD 9" &
 			" SBP" &
 			" SHL 1" &
 			" LD R6" &
@@ -3340,7 +3356,7 @@ test div-word-in-byte-var {
 			" OR R6" &
 			" PUSH R2" &
 			" LD R2" &
-			" STD 23" &
+			" STD 9" &
 			" SBW" &
 			" POP R2" &
 			" JC @+5" &
@@ -3348,13 +3364,13 @@ test div-word-in-byte-var {
 			" JP @+4" &
 			" STD 1" &
 			" LD R6" &
-			" STD 22" &
+			" STD 8" &
 			" SBP" &
 			" SHL 1" &
 			" OR R6" &
 			" PUSH R2" &
 			" LD R2" &
-			" STD 22" &
+			" STD 8" &
 			" SBW" &
 			" POP R2" &
 			" PUSH R5" &
@@ -3364,7 +3380,7 @@ test div-word-in-byte-var {
 			" DECR" &
 			" JZ @+4" &
 			" JP @-150" &
-			" STD -4" &
+			" STD -6" &
 			" SSP" &
 			" RET" &
 			"" &
@@ -3427,11 +3443,16 @@ test div-word-in-word-var {
 			" POP R3" &
 			" POP R6" &
 			" CALL _wrx_div" &
-			" STD 22" &
+			" STD 8" &
 			" SBP" &
 			" PUSHD" &
-			" STD 23" &
+			" STD 9" &
 			" SBP" &
+			" PUSHD" &
+			" STD 2" &
+			" SSP" &
+			" POPB" &
+			" POPD" &
 			" PUSHD" &
 			" STD C::8" &
 			" OUT P0" &
@@ -3466,6 +3487,9 @@ test div-word-in-word-var {
 			" JP __end" &
 			"" &
 			"_wrx_div:" &
+			" PUSHB" &
+			" PUSHS" &
+			" POPB" &
 			" STD 16" &
 			" LD R7" &
 			" STD 0x80" &
@@ -3497,11 +3521,11 @@ test div-word-in-word-var {
 			" PUSH R2" &
 			" STL R5" &
 			" LD R2" &
-			" STD 20" &
+			" STD 6" &
 			" SBW" &
 			" STL R4" &
 			" LD R2" &
-			" STD 21" &
+			" STD 7" &
 			" SBW" &
 			" POP R2" &
 			" POP R0" &
@@ -3553,10 +3577,10 @@ test div-word-in-word-var {
 			" STL R6" &
 			" LD R3" &
 			" JC @+14" &
-			" STD 21" &
+			" STD 7" &
 			" SBP" &
 			" LD R4" &
-			" STD 20" &
+			" STD 6" &
 			" SBP" &
 			" LD R5" &
 			" CDR" &
@@ -3564,7 +3588,7 @@ test div-word-in-word-var {
 			" JP @+5" &
 			" STD 1" &
 			" PUSHD" &
-			" STD 23" &
+			" STD 9" &
 			" SBP" &
 			" SHL 1" &
 			" LD R6" &
@@ -3572,7 +3596,7 @@ test div-word-in-word-var {
 			" OR R6" &
 			" PUSH R2" &
 			" LD R2" &
-			" STD 23" &
+			" STD 9" &
 			" SBW" &
 			" POP R2" &
 			" JC @+5" &
@@ -3580,13 +3604,13 @@ test div-word-in-word-var {
 			" JP @+4" &
 			" STD 1" &
 			" LD R6" &
-			" STD 22" &
+			" STD 8" &
 			" SBP" &
 			" SHL 1" &
 			" OR R6" &
 			" PUSH R2" &
 			" LD R2" &
-			" STD 22" &
+			" STD 8" &
 			" SBW" &
 			" POP R2" &
 			" PUSH R5" &
@@ -3596,7 +3620,7 @@ test div-word-in-word-var {
 			" DECR" &
 			" JZ @+4" &
 			" JP @-150" &
-			" STD -4" &
+			" STD -6" &
 			" SSP" &
 			" RET" &
 			"" &
@@ -3656,11 +3680,16 @@ test neg-div-word-in-if {
 			" POP R3" &
 			" POP R6" &
 			" CALL _wrx_div" &
-			" STD 22" &
+			" STD 8" &
 			" SBP" &
 			" PUSHD" &
-			" STD 23" &
+			" STD 9" &
 			" SBP" &
+			" PUSHD" &
+			" STD 2" &
+			" SSP" &
+			" POPB" &
+			" POPD" &
 			" POP R1" &
 			" OR R1" &
 			" JZ @+5" &
@@ -3677,6 +3706,9 @@ test neg-div-word-in-if {
 			" JP __end" &
 			"" &
 			"_wrx_div:" &
+			" PUSHB" &
+			" PUSHS" &
+			" POPB" &
 			" STD 16" &
 			" LD R7" &
 			" STD 0x80" &
@@ -3708,11 +3740,11 @@ test neg-div-word-in-if {
 			" PUSH R2" &
 			" STL R5" &
 			" LD R2" &
-			" STD 20" &
+			" STD 6" &
 			" SBW" &
 			" STL R4" &
 			" LD R2" &
-			" STD 21" &
+			" STD 7" &
 			" SBW" &
 			" POP R2" &
 			" POP R0" &
@@ -3764,10 +3796,10 @@ test neg-div-word-in-if {
 			" STL R6" &
 			" LD R3" &
 			" JC @+14" &
-			" STD 21" &
+			" STD 7" &
 			" SBP" &
 			" LD R4" &
-			" STD 20" &
+			" STD 6" &
 			" SBP" &
 			" LD R5" &
 			" CDR" &
@@ -3775,7 +3807,7 @@ test neg-div-word-in-if {
 			" JP @+5" &
 			" STD 1" &
 			" PUSHD" &
-			" STD 23" &
+			" STD 9" &
 			" SBP" &
 			" SHL 1" &
 			" LD R6" &
@@ -3783,7 +3815,7 @@ test neg-div-word-in-if {
 			" OR R6" &
 			" PUSH R2" &
 			" LD R2" &
-			" STD 23" &
+			" STD 9" &
 			" SBW" &
 			" POP R2" &
 			" JC @+5" &
@@ -3791,13 +3823,13 @@ test neg-div-word-in-if {
 			" JP @+4" &
 			" STD 1" &
 			" LD R6" &
-			" STD 22" &
+			" STD 8" &
 			" SBP" &
 			" SHL 1" &
 			" OR R6" &
 			" PUSH R2" &
 			" LD R2" &
-			" STD 22" &
+			" STD 8" &
 			" SBW" &
 			" POP R2" &
 			" PUSH R5" &
@@ -3807,7 +3839,7 @@ test neg-div-word-in-if {
 			" DECR" &
 			" JZ @+4" &
 			" JP @-150" &
-			" STD -4" &
+			" STD -6" &
 			" SSP" &
 			" RET" &
 			"" &
@@ -3870,11 +3902,16 @@ test neg-div-word-in-byte-var {
 			" POP R3" &
 			" POP R6" &
 			" CALL _wrx_div" &
-			" STD 22" &
+			" STD 8" &
 			" SBP" &
 			" PUSHD" &
-			" STD 23" &
+			" STD 9" &
 			" SBP" &
+			" PUSHD" &
+			" STD 2" &
+			" SSP" &
+			" POPB" &
+			" POPD" &
 			" POP R1" &
 			" OR R1" &
 			" JZ @+5" &
@@ -3903,6 +3940,9 @@ test neg-div-word-in-byte-var {
 			" JP __end" &
 			"" &
 			"_wrx_div:" &
+			" PUSHB" &
+			" PUSHS" &
+			" POPB" &
 			" STD 16" &
 			" LD R7" &
 			" STD 0x80" &
@@ -3934,11 +3974,11 @@ test neg-div-word-in-byte-var {
 			" PUSH R2" &
 			" STL R5" &
 			" LD R2" &
-			" STD 20" &
+			" STD 6" &
 			" SBW" &
 			" STL R4" &
 			" LD R2" &
-			" STD 21" &
+			" STD 7" &
 			" SBW" &
 			" POP R2" &
 			" POP R0" &
@@ -3990,10 +4030,10 @@ test neg-div-word-in-byte-var {
 			" STL R6" &
 			" LD R3" &
 			" JC @+14" &
-			" STD 21" &
+			" STD 7" &
 			" SBP" &
 			" LD R4" &
-			" STD 20" &
+			" STD 6" &
 			" SBP" &
 			" LD R5" &
 			" CDR" &
@@ -4001,7 +4041,7 @@ test neg-div-word-in-byte-var {
 			" JP @+5" &
 			" STD 1" &
 			" PUSHD" &
-			" STD 23" &
+			" STD 9" &
 			" SBP" &
 			" SHL 1" &
 			" LD R6" &
@@ -4009,7 +4049,7 @@ test neg-div-word-in-byte-var {
 			" OR R6" &
 			" PUSH R2" &
 			" LD R2" &
-			" STD 23" &
+			" STD 9" &
 			" SBW" &
 			" POP R2" &
 			" JC @+5" &
@@ -4017,13 +4057,13 @@ test neg-div-word-in-byte-var {
 			" JP @+4" &
 			" STD 1" &
 			" LD R6" &
-			" STD 22" &
+			" STD 8" &
 			" SBP" &
 			" SHL 1" &
 			" OR R6" &
 			" PUSH R2" &
 			" LD R2" &
-			" STD 22" &
+			" STD 8" &
 			" SBW" &
 			" POP R2" &
 			" PUSH R5" &
@@ -4033,7 +4073,7 @@ test neg-div-word-in-byte-var {
 			" DECR" &
 			" JZ @+4" &
 			" JP @-150" &
-			" STD -4" &
+			" STD -6" &
 			" SSP" &
 			" RET" &
 			"" &
@@ -4096,11 +4136,16 @@ test neg-div-word-in-word-var {
 			" POP R3" &
 			" POP R6" &
 			" CALL _wrx_div" &
-			" STD 22" &
+			" STD 8" &
 			" SBP" &
 			" PUSHD" &
-			" STD 23" &
+			" STD 9" &
 			" SBP" &
+			" PUSHD" &
+			" STD 2" &
+			" SSP" &
+			" POPB" &
+			" POPD" &
 			" POP R1" &
 			" OR R1" &
 			" JZ @+5" &
@@ -4146,6 +4191,9 @@ test neg-div-word-in-word-var {
 			" JP __end" &
 			"" &
 			"_wrx_div:" &
+			" PUSHB" &
+			" PUSHS" &
+			" POPB" &
 			" STD 16" &
 			" LD R7" &
 			" STD 0x80" &
@@ -4177,11 +4225,11 @@ test neg-div-word-in-word-var {
 			" PUSH R2" &
 			" STL R5" &
 			" LD R2" &
-			" STD 20" &
+			" STD 6" &
 			" SBW" &
 			" STL R4" &
 			" LD R2" &
-			" STD 21" &
+			" STD 7" &
 			" SBW" &
 			" POP R2" &
 			" POP R0" &
@@ -4233,10 +4281,10 @@ test neg-div-word-in-word-var {
 			" STL R6" &
 			" LD R3" &
 			" JC @+14" &
-			" STD 21" &
+			" STD 7" &
 			" SBP" &
 			" LD R4" &
-			" STD 20" &
+			" STD 6" &
 			" SBP" &
 			" LD R5" &
 			" CDR" &
@@ -4244,7 +4292,7 @@ test neg-div-word-in-word-var {
 			" JP @+5" &
 			" STD 1" &
 			" PUSHD" &
-			" STD 23" &
+			" STD 9" &
 			" SBP" &
 			" SHL 1" &
 			" LD R6" &
@@ -4252,7 +4300,7 @@ test neg-div-word-in-word-var {
 			" OR R6" &
 			" PUSH R2" &
 			" LD R2" &
-			" STD 23" &
+			" STD 9" &
 			" SBW" &
 			" POP R2" &
 			" JC @+5" &
@@ -4260,13 +4308,13 @@ test neg-div-word-in-word-var {
 			" JP @+4" &
 			" STD 1" &
 			" LD R6" &
-			" STD 22" &
+			" STD 8" &
 			" SBP" &
 			" SHL 1" &
 			" OR R6" &
 			" PUSH R2" &
 			" LD R2" &
-			" STD 22" &
+			" STD 8" &
 			" SBW" &
 			" POP R2" &
 			" PUSH R5" &
@@ -4276,7 +4324,7 @@ test neg-div-word-in-word-var {
 			" DECR" &
 			" JZ @+4" &
 			" JP @-150" &
-			" STD -4" &
+			" STD -6" &
 			" SSP" &
 			" RET" &
 			"" &
@@ -4336,11 +4384,16 @@ test div-byte-in-if {
 			" POP R3" &
 			" POP R6" &
 			" CALL _wrx_div" &
-			" STD 22" &
+			" STD 8" &
 			" SBP" &
 			" PUSHD" &
-			" STD 23" &
+			" STD 9" &
 			" SBP" &
+			" PUSHD" &
+			" STD 2" &
+			" SSP" &
+			" POPB" &
+			" POPD" &
 			" POP R1" &
 			" OR R1" &
 			" JZ else_0" &
@@ -4352,6 +4405,9 @@ test div-byte-in-if {
 			" JP __end" &
 			"" &
 			"_wrx_div:" &
+			" PUSHB" &
+			" PUSHS" &
+			" POPB" &
 			" STD 16" &
 			" LD R7" &
 			" STD 0x80" &
@@ -4383,11 +4439,11 @@ test div-byte-in-if {
 			" PUSH R2" &
 			" STL R5" &
 			" LD R2" &
-			" STD 20" &
+			" STD 6" &
 			" SBW" &
 			" STL R4" &
 			" LD R2" &
-			" STD 21" &
+			" STD 7" &
 			" SBW" &
 			" POP R2" &
 			" POP R0" &
@@ -4439,10 +4495,10 @@ test div-byte-in-if {
 			" STL R6" &
 			" LD R3" &
 			" JC @+14" &
-			" STD 21" &
+			" STD 7" &
 			" SBP" &
 			" LD R4" &
-			" STD 20" &
+			" STD 6" &
 			" SBP" &
 			" LD R5" &
 			" CDR" &
@@ -4450,7 +4506,7 @@ test div-byte-in-if {
 			" JP @+5" &
 			" STD 1" &
 			" PUSHD" &
-			" STD 23" &
+			" STD 9" &
 			" SBP" &
 			" SHL 1" &
 			" LD R6" &
@@ -4458,7 +4514,7 @@ test div-byte-in-if {
 			" OR R6" &
 			" PUSH R2" &
 			" LD R2" &
-			" STD 23" &
+			" STD 9" &
 			" SBW" &
 			" POP R2" &
 			" JC @+5" &
@@ -4466,13 +4522,13 @@ test div-byte-in-if {
 			" JP @+4" &
 			" STD 1" &
 			" LD R6" &
-			" STD 22" &
+			" STD 8" &
 			" SBP" &
 			" SHL 1" &
 			" OR R6" &
 			" PUSH R2" &
 			" LD R2" &
-			" STD 22" &
+			" STD 8" &
 			" SBW" &
 			" POP R2" &
 			" PUSH R5" &
@@ -4482,7 +4538,7 @@ test div-byte-in-if {
 			" DECR" &
 			" JZ @+4" &
 			" JP @-150" &
-			" STD -4" &
+			" STD -6" &
 			" SSP" &
 			" RET" &
 			"" &
@@ -4545,11 +4601,16 @@ test div-byte-in-byte-var {
 			" POP R3" &
 			" POP R6" &
 			" CALL _wrx_div" &
-			" STD 22" &
+			" STD 8" &
 			" SBP" &
 			" PUSHD" &
-			" STD 23" &
+			" STD 9" &
 			" SBP" &
+			" PUSHD" &
+			" STD 2" &
+			" SSP" &
+			" POPB" &
+			" POPD" &
 			" PUSHD" &
 			" STD C::8" &
 			" OUT P0" &
@@ -4571,6 +4632,9 @@ test div-byte-in-byte-var {
 			" JP __end" &
 			"" &
 			"_wrx_div:" &
+			" PUSHB" &
+			" PUSHS" &
+			" POPB" &
 			" STD 16" &
 			" LD R7" &
 			" STD 0x80" &
@@ -4602,11 +4666,11 @@ test div-byte-in-byte-var {
 			" PUSH R2" &
 			" STL R5" &
 			" LD R2" &
-			" STD 20" &
+			" STD 6" &
 			" SBW" &
 			" STL R4" &
 			" LD R2" &
-			" STD 21" &
+			" STD 7" &
 			" SBW" &
 			" POP R2" &
 			" POP R0" &
@@ -4658,10 +4722,10 @@ test div-byte-in-byte-var {
 			" STL R6" &
 			" LD R3" &
 			" JC @+14" &
-			" STD 21" &
+			" STD 7" &
 			" SBP" &
 			" LD R4" &
-			" STD 20" &
+			" STD 6" &
 			" SBP" &
 			" LD R5" &
 			" CDR" &
@@ -4669,7 +4733,7 @@ test div-byte-in-byte-var {
 			" JP @+5" &
 			" STD 1" &
 			" PUSHD" &
-			" STD 23" &
+			" STD 9" &
 			" SBP" &
 			" SHL 1" &
 			" LD R6" &
@@ -4677,7 +4741,7 @@ test div-byte-in-byte-var {
 			" OR R6" &
 			" PUSH R2" &
 			" LD R2" &
-			" STD 23" &
+			" STD 9" &
 			" SBW" &
 			" POP R2" &
 			" JC @+5" &
@@ -4685,13 +4749,13 @@ test div-byte-in-byte-var {
 			" JP @+4" &
 			" STD 1" &
 			" LD R6" &
-			" STD 22" &
+			" STD 8" &
 			" SBP" &
 			" SHL 1" &
 			" OR R6" &
 			" PUSH R2" &
 			" LD R2" &
-			" STD 22" &
+			" STD 8" &
 			" SBW" &
 			" POP R2" &
 			" PUSH R5" &
@@ -4701,7 +4765,7 @@ test div-byte-in-byte-var {
 			" DECR" &
 			" JZ @+4" &
 			" JP @-150" &
-			" STD -4" &
+			" STD -6" &
 			" SSP" &
 			" RET" &
 			"" &
@@ -4764,11 +4828,16 @@ test div-byte-in-word-var {
 			" POP R3" &
 			" POP R6" &
 			" CALL _wrx_div" &
-			" STD 22" &
+			" STD 8" &
 			" SBP" &
 			" PUSHD" &
-			" STD 23" &
+			" STD 9" &
 			" SBP" &
+			" PUSHD" &
+			" STD 2" &
+			" SSP" &
+			" POPB" &
+			" POPD" &
 			" PUSHD" &
 			" STD C::8" &
 			" OUT P0" &
@@ -4803,6 +4872,9 @@ test div-byte-in-word-var {
 			" JP __end" &
 			"" &
 			"_wrx_div:" &
+			" PUSHB" &
+			" PUSHS" &
+			" POPB" &
 			" STD 16" &
 			" LD R7" &
 			" STD 0x80" &
@@ -4834,11 +4906,11 @@ test div-byte-in-word-var {
 			" PUSH R2" &
 			" STL R5" &
 			" LD R2" &
-			" STD 20" &
+			" STD 6" &
 			" SBW" &
 			" STL R4" &
 			" LD R2" &
-			" STD 21" &
+			" STD 7" &
 			" SBW" &
 			" POP R2" &
 			" POP R0" &
@@ -4890,10 +4962,10 @@ test div-byte-in-word-var {
 			" STL R6" &
 			" LD R3" &
 			" JC @+14" &
-			" STD 21" &
+			" STD 7" &
 			" SBP" &
 			" LD R4" &
-			" STD 20" &
+			" STD 6" &
 			" SBP" &
 			" LD R5" &
 			" CDR" &
@@ -4901,7 +4973,7 @@ test div-byte-in-word-var {
 			" JP @+5" &
 			" STD 1" &
 			" PUSHD" &
-			" STD 23" &
+			" STD 9" &
 			" SBP" &
 			" SHL 1" &
 			" LD R6" &
@@ -4909,7 +4981,7 @@ test div-byte-in-word-var {
 			" OR R6" &
 			" PUSH R2" &
 			" LD R2" &
-			" STD 23" &
+			" STD 9" &
 			" SBW" &
 			" POP R2" &
 			" JC @+5" &
@@ -4917,13 +4989,13 @@ test div-byte-in-word-var {
 			" JP @+4" &
 			" STD 1" &
 			" LD R6" &
-			" STD 22" &
+			" STD 8" &
 			" SBP" &
 			" SHL 1" &
 			" OR R6" &
 			" PUSH R2" &
 			" LD R2" &
-			" STD 22" &
+			" STD 8" &
 			" SBW" &
 			" POP R2" &
 			" PUSH R5" &
@@ -4933,7 +5005,7 @@ test div-byte-in-word-var {
 			" DECR" &
 			" JZ @+4" &
 			" JP @-150" &
-			" STD -4" &
+			" STD -6" &
 			" SSP" &
 			" RET" &
 			"" &
@@ -4993,11 +5065,16 @@ test neg-div-byte-in-if {
 			" POP R3" &
 			" POP R6" &
 			" CALL _wrx_div" &
-			" STD 22" &
+			" STD 8" &
 			" SBP" &
 			" PUSHD" &
-			" STD 23" &
+			" STD 9" &
 			" SBP" &
+			" PUSHD" &
+			" STD 2" &
+			" SSP" &
+			" POPB" &
+			" POPD" &
 			" POP R1" &
 			" OR R1" &
 			" JZ @+5" &
@@ -5014,6 +5091,9 @@ test neg-div-byte-in-if {
 			" JP __end" &
 			"" &
 			"_wrx_div:" &
+			" PUSHB" &
+			" PUSHS" &
+			" POPB" &
 			" STD 16" &
 			" LD R7" &
 			" STD 0x80" &
@@ -5045,11 +5125,11 @@ test neg-div-byte-in-if {
 			" PUSH R2" &
 			" STL R5" &
 			" LD R2" &
-			" STD 20" &
+			" STD 6" &
 			" SBW" &
 			" STL R4" &
 			" LD R2" &
-			" STD 21" &
+			" STD 7" &
 			" SBW" &
 			" POP R2" &
 			" POP R0" &
@@ -5101,10 +5181,10 @@ test neg-div-byte-in-if {
 			" STL R6" &
 			" LD R3" &
 			" JC @+14" &
-			" STD 21" &
+			" STD 7" &
 			" SBP" &
 			" LD R4" &
-			" STD 20" &
+			" STD 6" &
 			" SBP" &
 			" LD R5" &
 			" CDR" &
@@ -5112,7 +5192,7 @@ test neg-div-byte-in-if {
 			" JP @+5" &
 			" STD 1" &
 			" PUSHD" &
-			" STD 23" &
+			" STD 9" &
 			" SBP" &
 			" SHL 1" &
 			" LD R6" &
@@ -5120,7 +5200,7 @@ test neg-div-byte-in-if {
 			" OR R6" &
 			" PUSH R2" &
 			" LD R2" &
-			" STD 23" &
+			" STD 9" &
 			" SBW" &
 			" POP R2" &
 			" JC @+5" &
@@ -5128,13 +5208,13 @@ test neg-div-byte-in-if {
 			" JP @+4" &
 			" STD 1" &
 			" LD R6" &
-			" STD 22" &
+			" STD 8" &
 			" SBP" &
 			" SHL 1" &
 			" OR R6" &
 			" PUSH R2" &
 			" LD R2" &
-			" STD 22" &
+			" STD 8" &
 			" SBW" &
 			" POP R2" &
 			" PUSH R5" &
@@ -5144,7 +5224,7 @@ test neg-div-byte-in-if {
 			" DECR" &
 			" JZ @+4" &
 			" JP @-150" &
-			" STD -4" &
+			" STD -6" &
 			" SSP" &
 			" RET" &
 			"" &
@@ -5207,11 +5287,16 @@ test neg-div-byte-in-byte-var {
 			" POP R3" &
 			" POP R6" &
 			" CALL _wrx_div" &
-			" STD 22" &
+			" STD 8" &
 			" SBP" &
 			" PUSHD" &
-			" STD 23" &
+			" STD 9" &
 			" SBP" &
+			" PUSHD" &
+			" STD 2" &
+			" SSP" &
+			" POPB" &
+			" POPD" &
 			" POP R1" &
 			" OR R1" &
 			" JZ @+5" &
@@ -5240,6 +5325,9 @@ test neg-div-byte-in-byte-var {
 			" JP __end" &
 			"" &
 			"_wrx_div:" &
+			" PUSHB" &
+			" PUSHS" &
+			" POPB" &
 			" STD 16" &
 			" LD R7" &
 			" STD 0x80" &
@@ -5271,11 +5359,11 @@ test neg-div-byte-in-byte-var {
 			" PUSH R2" &
 			" STL R5" &
 			" LD R2" &
-			" STD 20" &
+			" STD 6" &
 			" SBW" &
 			" STL R4" &
 			" LD R2" &
-			" STD 21" &
+			" STD 7" &
 			" SBW" &
 			" POP R2" &
 			" POP R0" &
@@ -5327,10 +5415,10 @@ test neg-div-byte-in-byte-var {
 			" STL R6" &
 			" LD R3" &
 			" JC @+14" &
-			" STD 21" &
+			" STD 7" &
 			" SBP" &
 			" LD R4" &
-			" STD 20" &
+			" STD 6" &
 			" SBP" &
 			" LD R5" &
 			" CDR" &
@@ -5338,7 +5426,7 @@ test neg-div-byte-in-byte-var {
 			" JP @+5" &
 			" STD 1" &
 			" PUSHD" &
-			" STD 23" &
+			" STD 9" &
 			" SBP" &
 			" SHL 1" &
 			" LD R6" &
@@ -5346,7 +5434,7 @@ test neg-div-byte-in-byte-var {
 			" OR R6" &
 			" PUSH R2" &
 			" LD R2" &
-			" STD 23" &
+			" STD 9" &
 			" SBW" &
 			" POP R2" &
 			" JC @+5" &
@@ -5354,13 +5442,13 @@ test neg-div-byte-in-byte-var {
 			" JP @+4" &
 			" STD 1" &
 			" LD R6" &
-			" STD 22" &
+			" STD 8" &
 			" SBP" &
 			" SHL 1" &
 			" OR R6" &
 			" PUSH R2" &
 			" LD R2" &
-			" STD 22" &
+			" STD 8" &
 			" SBW" &
 			" POP R2" &
 			" PUSH R5" &
@@ -5370,7 +5458,7 @@ test neg-div-byte-in-byte-var {
 			" DECR" &
 			" JZ @+4" &
 			" JP @-150" &
-			" STD -4" &
+			" STD -6" &
 			" SSP" &
 			" RET" &
 			"" &
@@ -5433,11 +5521,16 @@ test neg-div-byte-in-word-var {
 			" POP R3" &
 			" POP R6" &
 			" CALL _wrx_div" &
-			" STD 22" &
+			" STD 8" &
 			" SBP" &
 			" PUSHD" &
-			" STD 23" &
+			" STD 9" &
 			" SBP" &
+			" PUSHD" &
+			" STD 2" &
+			" SSP" &
+			" POPB" &
+			" POPD" &
 			" POP R1" &
 			" OR R1" &
 			" JZ @+5" &
@@ -5483,6 +5576,9 @@ test neg-div-byte-in-word-var {
 			" JP __end" &
 			"" &
 			"_wrx_div:" &
+			" PUSHB" &
+			" PUSHS" &
+			" POPB" &
 			" STD 16" &
 			" LD R7" &
 			" STD 0x80" &
@@ -5514,11 +5610,11 @@ test neg-div-byte-in-word-var {
 			" PUSH R2" &
 			" STL R5" &
 			" LD R2" &
-			" STD 20" &
+			" STD 6" &
 			" SBW" &
 			" STL R4" &
 			" LD R2" &
-			" STD 21" &
+			" STD 7" &
 			" SBW" &
 			" POP R2" &
 			" POP R0" &
@@ -5570,10 +5666,10 @@ test neg-div-byte-in-word-var {
 			" STL R6" &
 			" LD R3" &
 			" JC @+14" &
-			" STD 21" &
+			" STD 7" &
 			" SBP" &
 			" LD R4" &
-			" STD 20" &
+			" STD 6" &
 			" SBP" &
 			" LD R5" &
 			" CDR" &
@@ -5581,7 +5677,7 @@ test neg-div-byte-in-word-var {
 			" JP @+5" &
 			" STD 1" &
 			" PUSHD" &
-			" STD 23" &
+			" STD 9" &
 			" SBP" &
 			" SHL 1" &
 			" LD R6" &
@@ -5589,7 +5685,7 @@ test neg-div-byte-in-word-var {
 			" OR R6" &
 			" PUSH R2" &
 			" LD R2" &
-			" STD 23" &
+			" STD 9" &
 			" SBW" &
 			" POP R2" &
 			" JC @+5" &
@@ -5597,13 +5693,13 @@ test neg-div-byte-in-word-var {
 			" JP @+4" &
 			" STD 1" &
 			" LD R6" &
-			" STD 22" &
+			" STD 8" &
 			" SBP" &
 			" SHL 1" &
 			" OR R6" &
 			" PUSH R2" &
 			" LD R2" &
-			" STD 22" &
+			" STD 8" &
 			" SBW" &
 			" POP R2" &
 			" PUSH R5" &
@@ -5613,7 +5709,7 @@ test neg-div-byte-in-word-var {
 			" DECR" &
 			" JZ @+4" &
 			" JP @-150" &
-			" STD -4" &
+			" STD -6" &
 			" SSP" &
 			" RET" &
 			"" &
@@ -5683,17 +5779,22 @@ test mod-word-in-if {
 			" CALL _wrx_div" &
 			" STL R5" &
 			" LD R2" &
-			" STD 22" &
+			" STD 8" &
 			" SBW" &
 			" STL R4" &
 			" LD R2" &
-			" STD 23" &
+			" STD 9" &
 			" SBW" &
-			" STD 22" &
+			" STD 8" &
 			" SBP" &
 			" PUSHD" &
-			" STD 23" &
+			" STD 9" &
 			" SBP" &
+			" PUSHD" &
+			" STD 2" &
+			" SSP" &
+			" POPB" &
+			" POPD" &
 			" POP R1" &
 			" OR R1" &
 			" JZ else_0" &
@@ -5705,6 +5806,9 @@ test mod-word-in-if {
 			" JP __end" &
 			"" &
 			"_wrx_div:" &
+			" PUSHB" &
+			" PUSHS" &
+			" POPB" &
 			" STD 16" &
 			" LD R7" &
 			" STD 0x80" &
@@ -5736,11 +5840,11 @@ test mod-word-in-if {
 			" PUSH R2" &
 			" STL R5" &
 			" LD R2" &
-			" STD 20" &
+			" STD 6" &
 			" SBW" &
 			" STL R4" &
 			" LD R2" &
-			" STD 21" &
+			" STD 7" &
 			" SBW" &
 			" POP R2" &
 			" POP R0" &
@@ -5792,10 +5896,10 @@ test mod-word-in-if {
 			" STL R6" &
 			" LD R3" &
 			" JC @+14" &
-			" STD 21" &
+			" STD 7" &
 			" SBP" &
 			" LD R4" &
-			" STD 20" &
+			" STD 6" &
 			" SBP" &
 			" LD R5" &
 			" CDR" &
@@ -5803,7 +5907,7 @@ test mod-word-in-if {
 			" JP @+5" &
 			" STD 1" &
 			" PUSHD" &
-			" STD 23" &
+			" STD 9" &
 			" SBP" &
 			" SHL 1" &
 			" LD R6" &
@@ -5811,7 +5915,7 @@ test mod-word-in-if {
 			" OR R6" &
 			" PUSH R2" &
 			" LD R2" &
-			" STD 23" &
+			" STD 9" &
 			" SBW" &
 			" POP R2" &
 			" JC @+5" &
@@ -5819,13 +5923,13 @@ test mod-word-in-if {
 			" JP @+4" &
 			" STD 1" &
 			" LD R6" &
-			" STD 22" &
+			" STD 8" &
 			" SBP" &
 			" SHL 1" &
 			" OR R6" &
 			" PUSH R2" &
 			" LD R2" &
-			" STD 22" &
+			" STD 8" &
 			" SBW" &
 			" POP R2" &
 			" PUSH R5" &
@@ -5835,7 +5939,7 @@ test mod-word-in-if {
 			" DECR" &
 			" JZ @+4" &
 			" JP @-150" &
-			" STD -4" &
+			" STD -6" &
 			" SSP" &
 			" RET" &
 			"" &
@@ -5900,17 +6004,22 @@ test mod-word-in-byte-var {
 			" CALL _wrx_div" &
 			" STL R5" &
 			" LD R2" &
-			" STD 22" &
+			" STD 8" &
 			" SBW" &
 			" STL R4" &
 			" LD R2" &
-			" STD 23" &
+			" STD 9" &
 			" SBW" &
-			" STD 22" &
+			" STD 8" &
 			" SBP" &
 			" PUSHD" &
-			" STD 23" &
+			" STD 9" &
 			" SBP" &
+			" PUSHD" &
+			" STD 2" &
+			" SSP" &
+			" POPB" &
+			" POPD" &
 			" PUSHD" &
 			" STD C::8" &
 			" OUT P0" &
@@ -5932,6 +6041,9 @@ test mod-word-in-byte-var {
 			" JP __end" &
 			"" &
 			"_wrx_div:" &
+			" PUSHB" &
+			" PUSHS" &
+			" POPB" &
 			" STD 16" &
 			" LD R7" &
 			" STD 0x80" &
@@ -5963,11 +6075,11 @@ test mod-word-in-byte-var {
 			" PUSH R2" &
 			" STL R5" &
 			" LD R2" &
-			" STD 20" &
+			" STD 6" &
 			" SBW" &
 			" STL R4" &
 			" LD R2" &
-			" STD 21" &
+			" STD 7" &
 			" SBW" &
 			" POP R2" &
 			" POP R0" &
@@ -6019,10 +6131,10 @@ test mod-word-in-byte-var {
 			" STL R6" &
 			" LD R3" &
 			" JC @+14" &
-			" STD 21" &
+			" STD 7" &
 			" SBP" &
 			" LD R4" &
-			" STD 20" &
+			" STD 6" &
 			" SBP" &
 			" LD R5" &
 			" CDR" &
@@ -6030,7 +6142,7 @@ test mod-word-in-byte-var {
 			" JP @+5" &
 			" STD 1" &
 			" PUSHD" &
-			" STD 23" &
+			" STD 9" &
 			" SBP" &
 			" SHL 1" &
 			" LD R6" &
@@ -6038,7 +6150,7 @@ test mod-word-in-byte-var {
 			" OR R6" &
 			" PUSH R2" &
 			" LD R2" &
-			" STD 23" &
+			" STD 9" &
 			" SBW" &
 			" POP R2" &
 			" JC @+5" &
@@ -6046,13 +6158,13 @@ test mod-word-in-byte-var {
 			" JP @+4" &
 			" STD 1" &
 			" LD R6" &
-			" STD 22" &
+			" STD 8" &
 			" SBP" &
 			" SHL 1" &
 			" OR R6" &
 			" PUSH R2" &
 			" LD R2" &
-			" STD 22" &
+			" STD 8" &
 			" SBW" &
 			" POP R2" &
 			" PUSH R5" &
@@ -6062,7 +6174,7 @@ test mod-word-in-byte-var {
 			" DECR" &
 			" JZ @+4" &
 			" JP @-150" &
-			" STD -4" &
+			" STD -6" &
 			" SSP" &
 			" RET" &
 			"" &
@@ -6127,17 +6239,22 @@ test mod-word-in-word-var {
 			" CALL _wrx_div" &
 			" STL R5" &
 			" LD R2" &
-			" STD 22" &
+			" STD 8" &
 			" SBW" &
 			" STL R4" &
 			" LD R2" &
-			" STD 23" &
+			" STD 9" &
 			" SBW" &
-			" STD 22" &
+			" STD 8" &
 			" SBP" &
 			" PUSHD" &
-			" STD 23" &
+			" STD 9" &
 			" SBP" &
+			" PUSHD" &
+			" STD 2" &
+			" SSP" &
+			" POPB" &
+			" POPD" &
 			" PUSHD" &
 			" STD C::8" &
 			" OUT P0" &
@@ -6172,6 +6289,9 @@ test mod-word-in-word-var {
 			" JP __end" &
 			"" &
 			"_wrx_div:" &
+			" PUSHB" &
+			" PUSHS" &
+			" POPB" &
 			" STD 16" &
 			" LD R7" &
 			" STD 0x80" &
@@ -6203,11 +6323,11 @@ test mod-word-in-word-var {
 			" PUSH R2" &
 			" STL R5" &
 			" LD R2" &
-			" STD 20" &
+			" STD 6" &
 			" SBW" &
 			" STL R4" &
 			" LD R2" &
-			" STD 21" &
+			" STD 7" &
 			" SBW" &
 			" POP R2" &
 			" POP R0" &
@@ -6259,10 +6379,10 @@ test mod-word-in-word-var {
 			" STL R6" &
 			" LD R3" &
 			" JC @+14" &
-			" STD 21" &
+			" STD 7" &
 			" SBP" &
 			" LD R4" &
-			" STD 20" &
+			" STD 6" &
 			" SBP" &
 			" LD R5" &
 			" CDR" &
@@ -6270,7 +6390,7 @@ test mod-word-in-word-var {
 			" JP @+5" &
 			" STD 1" &
 			" PUSHD" &
-			" STD 23" &
+			" STD 9" &
 			" SBP" &
 			" SHL 1" &
 			" LD R6" &
@@ -6278,7 +6398,7 @@ test mod-word-in-word-var {
 			" OR R6" &
 			" PUSH R2" &
 			" LD R2" &
-			" STD 23" &
+			" STD 9" &
 			" SBW" &
 			" POP R2" &
 			" JC @+5" &
@@ -6286,13 +6406,13 @@ test mod-word-in-word-var {
 			" JP @+4" &
 			" STD 1" &
 			" LD R6" &
-			" STD 22" &
+			" STD 8" &
 			" SBP" &
 			" SHL 1" &
 			" OR R6" &
 			" PUSH R2" &
 			" LD R2" &
-			" STD 22" &
+			" STD 8" &
 			" SBW" &
 			" POP R2" &
 			" PUSH R5" &
@@ -6302,7 +6422,7 @@ test mod-word-in-word-var {
 			" DECR" &
 			" JZ @+4" &
 			" JP @-150" &
-			" STD -4" &
+			" STD -6" &
 			" SSP" &
 			" RET" &
 			"" &
@@ -6364,17 +6484,22 @@ test neg-mod-word-in-if {
 			" CALL _wrx_div" &
 			" STL R5" &
 			" LD R2" &
-			" STD 22" &
+			" STD 8" &
 			" SBW" &
 			" STL R4" &
 			" LD R2" &
-			" STD 23" &
+			" STD 9" &
 			" SBW" &
-			" STD 22" &
+			" STD 8" &
 			" SBP" &
 			" PUSHD" &
-			" STD 23" &
+			" STD 9" &
 			" SBP" &
+			" PUSHD" &
+			" STD 2" &
+			" SSP" &
+			" POPB" &
+			" POPD" &
 			" POP R1" &
 			" OR R1" &
 			" JZ @+5" &
@@ -6391,6 +6516,9 @@ test neg-mod-word-in-if {
 			" JP __end" &
 			"" &
 			"_wrx_div:" &
+			" PUSHB" &
+			" PUSHS" &
+			" POPB" &
 			" STD 16" &
 			" LD R7" &
 			" STD 0x80" &
@@ -6422,11 +6550,11 @@ test neg-mod-word-in-if {
 			" PUSH R2" &
 			" STL R5" &
 			" LD R2" &
-			" STD 20" &
+			" STD 6" &
 			" SBW" &
 			" STL R4" &
 			" LD R2" &
-			" STD 21" &
+			" STD 7" &
 			" SBW" &
 			" POP R2" &
 			" POP R0" &
@@ -6478,10 +6606,10 @@ test neg-mod-word-in-if {
 			" STL R6" &
 			" LD R3" &
 			" JC @+14" &
-			" STD 21" &
+			" STD 7" &
 			" SBP" &
 			" LD R4" &
-			" STD 20" &
+			" STD 6" &
 			" SBP" &
 			" LD R5" &
 			" CDR" &
@@ -6489,7 +6617,7 @@ test neg-mod-word-in-if {
 			" JP @+5" &
 			" STD 1" &
 			" PUSHD" &
-			" STD 23" &
+			" STD 9" &
 			" SBP" &
 			" SHL 1" &
 			" LD R6" &
@@ -6497,7 +6625,7 @@ test neg-mod-word-in-if {
 			" OR R6" &
 			" PUSH R2" &
 			" LD R2" &
-			" STD 23" &
+			" STD 9" &
 			" SBW" &
 			" POP R2" &
 			" JC @+5" &
@@ -6505,13 +6633,13 @@ test neg-mod-word-in-if {
 			" JP @+4" &
 			" STD 1" &
 			" LD R6" &
-			" STD 22" &
+			" STD 8" &
 			" SBP" &
 			" SHL 1" &
 			" OR R6" &
 			" PUSH R2" &
 			" LD R2" &
-			" STD 22" &
+			" STD 8" &
 			" SBW" &
 			" POP R2" &
 			" PUSH R5" &
@@ -6521,7 +6649,7 @@ test neg-mod-word-in-if {
 			" DECR" &
 			" JZ @+4" &
 			" JP @-150" &
-			" STD -4" &
+			" STD -6" &
 			" SSP" &
 			" RET" &
 			"" &
@@ -6586,17 +6714,22 @@ test neg-mod-word-in-byte-var {
 			" CALL _wrx_div" &
 			" STL R5" &
 			" LD R2" &
-			" STD 22" &
+			" STD 8" &
 			" SBW" &
 			" STL R4" &
 			" LD R2" &
-			" STD 23" &
+			" STD 9" &
 			" SBW" &
-			" STD 22" &
+			" STD 8" &
 			" SBP" &
 			" PUSHD" &
-			" STD 23" &
+			" STD 9" &
 			" SBP" &
+			" PUSHD" &
+			" STD 2" &
+			" SSP" &
+			" POPB" &
+			" POPD" &
 			" POP R1" &
 			" OR R1" &
 			" JZ @+5" &
@@ -6625,6 +6758,9 @@ test neg-mod-word-in-byte-var {
 			" JP __end" &
 			"" &
 			"_wrx_div:" &
+			" PUSHB" &
+			" PUSHS" &
+			" POPB" &
 			" STD 16" &
 			" LD R7" &
 			" STD 0x80" &
@@ -6656,11 +6792,11 @@ test neg-mod-word-in-byte-var {
 			" PUSH R2" &
 			" STL R5" &
 			" LD R2" &
-			" STD 20" &
+			" STD 6" &
 			" SBW" &
 			" STL R4" &
 			" LD R2" &
-			" STD 21" &
+			" STD 7" &
 			" SBW" &
 			" POP R2" &
 			" POP R0" &
@@ -6712,10 +6848,10 @@ test neg-mod-word-in-byte-var {
 			" STL R6" &
 			" LD R3" &
 			" JC @+14" &
-			" STD 21" &
+			" STD 7" &
 			" SBP" &
 			" LD R4" &
-			" STD 20" &
+			" STD 6" &
 			" SBP" &
 			" LD R5" &
 			" CDR" &
@@ -6723,7 +6859,7 @@ test neg-mod-word-in-byte-var {
 			" JP @+5" &
 			" STD 1" &
 			" PUSHD" &
-			" STD 23" &
+			" STD 9" &
 			" SBP" &
 			" SHL 1" &
 			" LD R6" &
@@ -6731,7 +6867,7 @@ test neg-mod-word-in-byte-var {
 			" OR R6" &
 			" PUSH R2" &
 			" LD R2" &
-			" STD 23" &
+			" STD 9" &
 			" SBW" &
 			" POP R2" &
 			" JC @+5" &
@@ -6739,13 +6875,13 @@ test neg-mod-word-in-byte-var {
 			" JP @+4" &
 			" STD 1" &
 			" LD R6" &
-			" STD 22" &
+			" STD 8" &
 			" SBP" &
 			" SHL 1" &
 			" OR R6" &
 			" PUSH R2" &
 			" LD R2" &
-			" STD 22" &
+			" STD 8" &
 			" SBW" &
 			" POP R2" &
 			" PUSH R5" &
@@ -6755,7 +6891,7 @@ test neg-mod-word-in-byte-var {
 			" DECR" &
 			" JZ @+4" &
 			" JP @-150" &
-			" STD -4" &
+			" STD -6" &
 			" SSP" &
 			" RET" &
 			"" &
@@ -6820,17 +6956,22 @@ test neg-mod-word-in-word-var {
 			" CALL _wrx_div" &
 			" STL R5" &
 			" LD R2" &
-			" STD 22" &
+			" STD 8" &
 			" SBW" &
 			" STL R4" &
 			" LD R2" &
-			" STD 23" &
+			" STD 9" &
 			" SBW" &
-			" STD 22" &
+			" STD 8" &
 			" SBP" &
 			" PUSHD" &
-			" STD 23" &
+			" STD 9" &
 			" SBP" &
+			" PUSHD" &
+			" STD 2" &
+			" SSP" &
+			" POPB" &
+			" POPD" &
 			" POP R1" &
 			" OR R1" &
 			" JZ @+5" &
@@ -6876,6 +7017,9 @@ test neg-mod-word-in-word-var {
 			" JP __end" &
 			"" &
 			"_wrx_div:" &
+			" PUSHB" &
+			" PUSHS" &
+			" POPB" &
 			" STD 16" &
 			" LD R7" &
 			" STD 0x80" &
@@ -6907,11 +7051,11 @@ test neg-mod-word-in-word-var {
 			" PUSH R2" &
 			" STL R5" &
 			" LD R2" &
-			" STD 20" &
+			" STD 6" &
 			" SBW" &
 			" STL R4" &
 			" LD R2" &
-			" STD 21" &
+			" STD 7" &
 			" SBW" &
 			" POP R2" &
 			" POP R0" &
@@ -6963,10 +7107,10 @@ test neg-mod-word-in-word-var {
 			" STL R6" &
 			" LD R3" &
 			" JC @+14" &
-			" STD 21" &
+			" STD 7" &
 			" SBP" &
 			" LD R4" &
-			" STD 20" &
+			" STD 6" &
 			" SBP" &
 			" LD R5" &
 			" CDR" &
@@ -6974,7 +7118,7 @@ test neg-mod-word-in-word-var {
 			" JP @+5" &
 			" STD 1" &
 			" PUSHD" &
-			" STD 23" &
+			" STD 9" &
 			" SBP" &
 			" SHL 1" &
 			" LD R6" &
@@ -6982,7 +7126,7 @@ test neg-mod-word-in-word-var {
 			" OR R6" &
 			" PUSH R2" &
 			" LD R2" &
-			" STD 23" &
+			" STD 9" &
 			" SBW" &
 			" POP R2" &
 			" JC @+5" &
@@ -6990,13 +7134,13 @@ test neg-mod-word-in-word-var {
 			" JP @+4" &
 			" STD 1" &
 			" LD R6" &
-			" STD 22" &
+			" STD 8" &
 			" SBP" &
 			" SHL 1" &
 			" OR R6" &
 			" PUSH R2" &
 			" LD R2" &
-			" STD 22" &
+			" STD 8" &
 			" SBW" &
 			" POP R2" &
 			" PUSH R5" &
@@ -7006,7 +7150,7 @@ test neg-mod-word-in-word-var {
 			" DECR" &
 			" JZ @+4" &
 			" JP @-150" &
-			" STD -4" &
+			" STD -6" &
 			" SSP" &
 			" RET" &
 			"" &

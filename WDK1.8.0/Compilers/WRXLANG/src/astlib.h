@@ -2129,6 +2129,10 @@ void emit_div_word_routine(void){
 
     EMIT_CODE("\r\n_wrx_div:\r\n");
     
+    EMIT_CODE(" PUSHB\r\n");
+	EMIT_CODE(" PUSHS\r\n");
+	EMIT_CODE(" POPB\r\n");
+
     EMIT_CODE(" STD 16\r\n");	// 16 iterações
     EMIT_CODE(" LD R7\r\n");
     	
@@ -2168,11 +2172,11 @@ void emit_div_word_routine(void){
     EMIT_CODE(" PUSH R2\r\n");
     EMIT_CODE(" STL R5\r\n");
     EMIT_CODE(" LD R2\r\n");
-    EMIT_CODE(" STD 20\r\n");
+    EMIT_CODE(" STD 6\r\n"); // 20
     EMIT_CODE(" SBW\r\n");
     EMIT_CODE(" STL R4\r\n");
     EMIT_CODE(" LD R2\r\n");
-    EMIT_CODE(" STD 21\r\n");
+    EMIT_CODE(" STD 7\r\n"); // 21
     EMIT_CODE(" SBW\r\n");
     EMIT_CODE(" POP R2\r\n");
     	
@@ -2213,10 +2217,10 @@ void emit_div_word_routine(void){
     EMIT_CODE(" JC @+14\r\n");
     
     // CONDIÇÃO - Se Dividendo < Divisor, armazena entrada A e define 0 na pilha
-	EMIT_CODE(" STD 21\r\n");
+	EMIT_CODE(" STD 7\r\n"); // 21
     EMIT_CODE(" SBP\r\n");
     EMIT_CODE(" LD R4\r\n");
-    EMIT_CODE(" STD 20\r\n");
+    EMIT_CODE(" STD 6\r\n"); // 20
     EMIT_CODE(" SBP\r\n");
     EMIT_CODE(" LD R5\r\n");
     EMIT_CODE(" CDR\r\n");
@@ -2228,7 +2232,7 @@ void emit_div_word_routine(void){
     EMIT_CODE(" PUSHD\r\n");
     	
     // FORMAÇÃO - Desloca e define bit da pilha no quociente
-	EMIT_CODE(" STD 23\r\n");
+	EMIT_CODE(" STD 9\r\n"); // 23
     EMIT_CODE(" SBP\r\n");
     EMIT_CODE(" SHL 1\r\n");
     EMIT_CODE(" LD R6\r\n");
@@ -2236,7 +2240,7 @@ void emit_div_word_routine(void){
 	EMIT_CODE(" OR R6\r\n");
     EMIT_CODE(" PUSH R2\r\n");
     EMIT_CODE(" LD R2\r\n");
-	EMIT_CODE(" STD 23\r\n");
+	EMIT_CODE(" STD 9\r\n"); // 23
     EMIT_CODE(" SBW\r\n");
     EMIT_CODE(" POP R2\r\n");	
     EMIT_CODE(" JC @+5\r\n");
@@ -2244,13 +2248,13 @@ void emit_div_word_routine(void){
     EMIT_CODE(" JP @+4\r\n");
     EMIT_CODE(" STD 1\r\n");
     EMIT_CODE(" LD R6\r\n");
-    EMIT_CODE(" STD 22\r\n");
+    EMIT_CODE(" STD 8\r\n"); // 22
     EMIT_CODE(" SBP\r\n");
     EMIT_CODE(" SHL 1\r\n");
     EMIT_CODE(" OR R6\r\n");
     EMIT_CODE(" PUSH R2\r\n");
     EMIT_CODE(" LD R2\r\n");
-	EMIT_CODE(" STD 22\r\n");
+	EMIT_CODE(" STD 8\r\n"); // 22
     EMIT_CODE(" SBW\r\n");
     EMIT_CODE(" POP R2\r\n");
     	
@@ -2265,22 +2269,8 @@ void emit_div_word_routine(void){
     EMIT_CODE(" JP @-150\r\n");
     	
     // FINALIZAÇÃO - Regulariza a pilha
-    EMIT_CODE(" STD -4\r\n");
+    EMIT_CODE(" STD -6\r\n");
     EMIT_CODE(" SSP\r\n");
-    
-	// MÓDULO - Se for módulo, substitui para resto, se não, mantém quociente	
-	/*
-    if(mod){
-		EMIT_CODE(" STL R5\r\n");
-		EMIT_CODE(" LD R2\r\n");
-		EMIT_CODE(" STD 22\r\n");
-		EMIT_CODE(" SBW\r\n");
-		EMIT_CODE(" STL R4\r\n");
-		EMIT_CODE(" LD R2\r\n");
-		EMIT_CODE(" STD 23\r\n");
-		EMIT_CODE(" SBW\r\n");
-	}
-	*/
 	
 	EMIT_CODE(" RET\r\n");
 
@@ -2425,12 +2415,12 @@ void gen_math(AST *node, bool is_assign, int rx, int type){
 		if(type == NODE_MOD){
 		    EMIT_CODE(" STL R5\r\n");
 		    EMIT_CODE(" LD R2\r\n");
-		    EMIT_CODE(" STD 22\r\n");
+		    EMIT_CODE(" STD 8\r\n"); // 22
 		    EMIT_CODE(" SBW\r\n");
 		
 		    EMIT_CODE(" STL R4\r\n");
 		    EMIT_CODE(" LD R2\r\n");
-		    EMIT_CODE(" STD 23\r\n");
+		    EMIT_CODE(" STD 9\r\n"); // 23
 		    EMIT_CODE(" SBW\r\n");
 		}
 	
@@ -2441,13 +2431,23 @@ void gen_math(AST *node, bool is_assign, int rx, int type){
 	    }
 	    
 	    // Recupera o byte alto na pilha.
-	    EMIT_CODE(" STD 22\r\n");
+	    EMIT_CODE(" STD 8\r\n"); // 22
 	    EMIT_CODE(" SBP\r\n");
 	    EMIT_CODE(" PUSHD\r\n");
 	
 	    // Recupera o byte baixo no DR.
-	    EMIT_CODE(" STD 23\r\n");
+	    EMIT_CODE(" STD 9\r\n"); // 23
 	    EMIT_CODE(" SBP\r\n");
+	    
+	    EMIT_CODE(" PUSHD\r\n");
+	    EMIT_CODE(" STD %d\r\n", rx + 2);
+	    EMIT_CODE(" SSP\r\n");
+	    EMIT_CODE(" POPB\r\n");
+	    if(rx){
+	    	EMIT_CODE(" STD %d\r\n", -rx);
+	    	EMIT_CODE(" SSP\r\n");	
+		}
+	    EMIT_CODE(" POPD\r\n");
 		
 		ctx.RX = rx;
 	    return;
