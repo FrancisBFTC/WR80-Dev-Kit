@@ -33,20 +33,20 @@ UnitCount=3
 
 [VersionInfo]
 Major=0
-Minor=8
-Release=4
-Build=2993
+Minor=9
+Release=0
+Build=2995
 LanguageID=1033
 CharsetID=1252
 CompanyName=Wenderson (KiddieOS.Community)
-FileVersion=0.8.4.2993
+FileVersion=0.9.0.2995
 FileDescription=WR80X Compiler Language (High-Level)
 InternalName=
 LegalCopyright=
 LegalTrademarks=
 OriginalFilename=
 ProductName=WR80X Compiler
-ProductVersion=0.8.4.2993
+ProductVersion=0.9.0.2995
 AutoIncBuildNr=1
 SyncProduct=1
 

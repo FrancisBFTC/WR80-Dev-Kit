@@ -135,7 +135,9 @@ typedef enum {
 	TOK_QUOTE,
 	TOK_STRING,
 	TOK_RETURN,
-	TOK_ASM
+	TOK_ASM,
+	TOK_INC,
+	TOK_DEC
 } TokenType;
 
 
@@ -184,7 +186,9 @@ typedef enum {
     NODE_CALL,
     NODE_STRING,
     NODE_ADDRESS,
-    NODE_NEG
+    NODE_NEG,
+    NODE_INC,
+    NODE_DEC
 } NodeType;
 
 typedef struct CTX {
@@ -330,6 +334,7 @@ AST *parse_add();
 AST *parse_mul();
 AST *parse_unary();
 AST *parse_primary();
+AST *parse_postfix();
 
 Stmt* parse_statement();
 int eval(AST*, bool*);
@@ -795,6 +800,18 @@ void wrx_lexer(char *src) {
         if (p[0]=='>' && p[1]=='>'){ add_token(TOK_SHR,0,buf,line); p+=2; continue; }
         if (p[0]=='^' && p[1]=='^'){ add_token(TOK_EXP,0,buf,line); p+=2; continue; }
 
+		if (p[0]=='+' && p[1]=='+'){
+            add_token(TOK_INC, 0, buf, line);
+            p += 2;
+            continue;
+        }
+
+        if (p[0]=='-' && p[1]=='-'){
+            add_token(TOK_DEC, 0, buf, line);
+            p += 2;
+            continue;
+        }
+        
 		buf[0] = *p; buf[1] = 0;
         // ---------------------------
         // single-char
@@ -1210,7 +1227,67 @@ AST *parse_primary() {
     return NULL;
 }
 
+AST *parse_postfix(){
+
+    AST *node = parse_primary();
+
+    if(!node)
+        return NULL;
+
+    while(1){
+
+        if(match(TOK_INC)){
+
+            AST *op = calloc(1, sizeof(AST));
+
+            op->type = NODE_INC;
+            op->value = 0; // Pós-fixo
+            op->left = node;
+
+            node = op;
+        }
+        else if(match(TOK_DEC)){
+
+            AST *op = calloc(1, sizeof(AST));
+
+            op->type = NODE_DEC;
+            op->value = 0; // Pós-fixo
+            op->left = node;
+
+            node = op;
+        }
+        else{
+            break;
+        }
+    }
+
+    return node;
+}
+
 AST *parse_unary() {
+	
+    if(match(TOK_INC)){
+
+        AST *op = calloc(1, sizeof(AST));
+
+        op->type = NODE_INC;
+        op->value = 1; // Prefixo
+        op->left = parse_unary();
+
+        return op;
+    }
+
+    if(match(TOK_DEC)){
+
+        AST *op = calloc(1, sizeof(AST));
+
+        op->type = NODE_DEC;
+        op->value = 1; // Prefixo
+        op->left = parse_unary();
+
+        return op;
+    }
+    
 	if (match(TOK_MUL))
         return new_op(NODE_POINTER, NULL, parse_unary());
         
@@ -1226,7 +1303,7 @@ AST *parse_unary() {
 	if (match(TOK_MINUS))
         return new_op(NODE_NEG, NULL, parse_unary());
 
-    return parse_primary();
+    return parse_postfix();
 }
 
 AST *parse_mul() {
@@ -4066,6 +4143,9 @@ ExprWidth infer_node_width(AST *node){
         case NODE_AND:
         case NODE_OR:
             return WIDTH_BYTE;
+        case NODE_INC:
+        case NODE_DEC:
+            return infer_node_width(node->left);
 
         default:{
             ExprWidth left = infer_node_width(node->left);
@@ -4268,19 +4348,106 @@ int eval(AST *node, bool* state) {
 				if(!node->left->ident)	{	*state = false;	return 0;	}
 				return eval(node->right, state);
 			}
-			case NODE_CALL: 	{
-				*state = false;	return 0;
-				break;
-			}
-			case NODE_STRING:	{
-				*state = false;	return 0;
-				break;
-			}
-	    }		
+			case NODE_CALL: 	{	*state = false;	return 0;	}
+			case NODE_STRING:	{	*state = false;	return 0;	}
+			case NODE_INC:
+	        case NODE_DEC: 		{	*state = false;return 0;	}
+	    }
 	}
 
     return 0;
 }
+
+
+int gen_incdec(AST *node, bool is_assign, int rx){
+
+    AST *target = node->left;
+
+    // Neste primeiro passo, somente identificadores escalares.
+    if(!target || target->type != NODE_IDENT || !target->ident){
+        set_error(ERR_UNEXPECTED_TOKEN);
+        return 0;
+    }
+
+    // ++/-- não são destinos de atribuição.
+    if(is_assign){
+        set_error(ERR_UNEXPECTED_TOKEN);
+        return 0;
+    }
+
+    int var = find_vars(target->ident);
+
+    if(var == -1){
+        set_error(ERR_UNDECLARED_VARIABLE);
+        return 0;
+    }
+
+    // Por enquanto, somente BYTE.
+    if(scope_var->var[var].type != TYPE_BYTE){
+        set_error(ERR_IMCOMPATIBLE_TYPE);
+        return 0;
+    }
+
+    GenContext previous_context = save_gen_context();
+
+    bool isGlobal = scope_var->var[var].scope == GLOBAL;
+    bool isParam  = scope_var->var[var].scope == PARAM;
+
+    int offset = scope_var->var[var].addr;
+
+    // A leitura deve ser BYTE.
+    expression_width = WIDTH_BYTE;
+    pointer_read_width = 1;
+    word_decl = false;
+    word_attr = false;
+
+    // Lê o valor original.
+    gen_io_read(target, false);
+
+    // Pós-fixo: preserva o valor original como resultado.
+    if(node->value == 0)
+        EMIT_CODE(" PUSHD\r\n");
+
+    // Preserva DR enquanto configuramos o IDC.
+    EMIT_CODE(" PUSHD\r\n");
+    EMIT_CODE(" STD 0x80\r\n");
+    EMIT_CODE(" IDC\r\n");
+    EMIT_CODE(" POPD\r\n");
+
+    // Executa o incremento ou decremento.
+    if(node->type == NODE_INC)
+        EMIT_CODE(" INCR\r\n");
+    else
+        EMIT_CODE(" DECR\r\n");
+
+    // Preserva o novo valor durante a gravação.
+    EMIT_CODE(" PUSHD\r\n");
+
+    if(isGlobal){
+
+        write_address_ident(target);
+        write_global_byte();
+
+    }else if(isParam){
+
+        write_param_byte(offset);
+        EMIT_CODE(" POPD\r\n");
+
+    }else{
+
+        write_local_byte(offset + 1);
+        EMIT_CODE(" POPD\r\n");
+    }
+
+    // Pós-fixo: recupera o valor anterior.
+    if(node->value == 0)
+        EMIT_CODE(" POPD\r\n");
+
+    restore_gen_context(previous_context);
+
+    return 1;
+}
+
 
 int gen(AST *node, bool is_assign, int rx) {
 	if(!node) return 0;
@@ -4408,7 +4575,10 @@ int gen(AST *node, bool is_assign, int rx) {
 		case NODE_NEG:		{
 			return gen_negative(node, is_assign, rx);
 		}
-
+        case NODE_INC:
+        case NODE_DEC: {
+            return gen_incdec(node, is_assign, rx);
+        }
     }
     return 1;
 }
