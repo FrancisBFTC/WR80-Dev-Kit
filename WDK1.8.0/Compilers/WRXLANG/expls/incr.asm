@@ -4,10 +4,8 @@ UNSIGNED:
  DB 0
 SIGNED:
  DB 1
-a:
- DW 10
 b:
- DW 0
+ DW 101
 
 __main:
  PUSHB
@@ -15,142 +13,42 @@ __main:
  POPB
 
  PUSH R0
- STD a::8
- OUT P0
- STD a::0
- OUT P1
- STD 0x01
- IDC
- INCR
- IN P2
- PUSHD
- DECR
- IN P2
- LD R0
- POP R1
- STD 0x48
- IDC
- INCR
- STL R1
- PUSHD
- STL R0
- PUSHD
- STD a::8
- OUT P0
- STD a::0
- OUT P1
- STD 0x01
- IDC
- POPD
- OUT P2
- INCR
- POPD
- OUT P2
- STD a::8
- OUT P0
- STD a::0
- OUT P1
- STD 0x01
- IDC
- INCR
- IN P2
- PUSHD
- DECR
- IN P2
- LD R0
- STD a::8
- OUT P0
- STD a::0
- OUT P1
- STD 0x01
- IDC
- INCR
- IN P2
- PUSHD
- DECR
- IN P2
- LD R1
- POP R3
- STL R3
- PUSHD
- STL R1
- PUSHD
- STD 0x59
- IDC
- INCR
- STL R3
- PUSHD
- STL R1
- PUSHD
- STD a::8
- OUT P0
- STD a::0
- OUT P1
- STD 0x01
- IDC
- POPD
- OUT P2
- INCR
- POPD
- OUT P2
- POP R1
- POP R3
- STL R3
- PUSHD
- STL R1
- ADD R0
- JC @+10
- LD R0
- POPD
- POP R1
- ADD R1
- PUSHD
- STL R0
- JP @+12
- LD R0
- STD 0x80
- IDC
- POPD
- INCR
- POP R1
- ADD R1
- PUSHD
- STL R0
- PUSHD
  STD b::8
  OUT P0
  STD b::0
  OUT P1
  STD 0x01
  IDC
- POPD
- OUT P2
- INCR
- POPD
- OUT P2
- STD a::8
- OUT P0
- STD a::0
- OUT P1
- STD 0x01
- IDC
  INCR
  IN P2
  PUSHD
  DECR
  IN P2
  PUSHD
- JP @+11
- DB "A: %wu\n",0
- STD (@-9) >> 8
- PUSHD
- STD (@-12) & 0xFF
- PUSHD
- CALL print
+ CALL test
  LD R0
- STD -4
+ STD -2
  SSP
+ PUSHB
+ PUSHS
+ POPB
+ STD 8
+ SBP
+ POPB
+ PUSHD
  STL R0
+ PUSHD
+ STD b::8
+ OUT P0
+ STD b::0
+ OUT P1
+ STD 0x01
+ IDC
+ POPD
+ OUT P2
+ INCR
+ POPD
+ OUT P2
  STD b::8
  OUT P0
  STD b::0
@@ -163,11 +61,11 @@ __main:
  DECR
  IN P2
  PUSHD
- JP @+11
- DB "B: %wu\n",0
- STD (@-9) >> 8
+ JP @+16
+ DB "RESULT: %wu\n",0
+ STD (@-14) >> 8
  PUSHD
- STD (@-12) & 0xFF
+ STD (@-17) & 0xFF
  PUSHD
  CALL print
  LD R0
@@ -1609,6 +1507,56 @@ __print_end:
  POPB
  RET
 
+test:
+ PUSHB
+ PUSHS
+ POPB
+
+ PUSH R0
+
+ STD 5
+ ABP
+ PUSHD
+ STD 4
+ ABP
+ LD R0
+ POP R1
+ STL R1
+ PUSHD
+ STL R0
+ PUSHD
+ STD 0x48
+ IDC
+ INCR
+ STL R1
+ PUSHD
+ STL R0
+ LD R2
+ STD -4
+ SBW
+ POPD
+ LD R2
+ STD -5
+ SBW
+ POP R0
+ POP R1
+ STL R1
+ PUSHD
+ STL R0
+ POP R2
+ JP __test_end
+
+__test_end:
+ LD R0
+ STD 4
+ SBW
+ STL R0
+
+ POP R0
+
+ POPB
+ RET
+
 _wrx_div:
  PUSHB
  PUSHS
@@ -1749,4 +1697,4 @@ _wrx_div:
 
 __end:
 
-The file 'incr.hex' was compiled successfully with 6957 bytes!
+The file 'incr.hex' was compiled successfully with 6715 bytes!

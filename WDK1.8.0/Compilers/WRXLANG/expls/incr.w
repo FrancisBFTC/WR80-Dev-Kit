@@ -1,9 +1,10 @@
 include "..\..\..\Libraries\SYS8\WRX\iosys.w"
 
-word a = 10;
-word b = 0;
+word test(word a){
+    return a++;
+}
 
-b = a++ + ++a;
+word b = 101;
+b = test(b);
 
-print("A: %wu\n", a);
-print("B: %wu\n", b);
+print("RESULT: %wu\n", b);

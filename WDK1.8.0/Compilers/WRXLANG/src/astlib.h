@@ -4538,7 +4538,7 @@ int gen_incdec(AST *node, bool is_assign, int rx){
 
         }else if(isParam){
 
-            write_param_byte(offset);
+            write_param_byte(-offset);
             EMIT_CODE(" POPD\r\n");
 
         }else{
@@ -4630,7 +4630,7 @@ int gen_incdec(AST *node, bool is_assign, int rx){
             write_global_word();
             
         }else if(isParam){
-            write_param_word(offset);
+            write_param_word(-offset);
         }else{
             write_local_word(offset + 1);
         }
@@ -4844,6 +4844,10 @@ int gen_stmt(Stmt *s) {
 				}
 				// -----------------------------------------------------
 				
+				if(s->expr->type == NODE_INC || s->expr->type == NODE_DEC){
+				    if(infer_node_width(s->expr) == WIDTH_WORD)
+				        EMIT_CODE(" POPD\r\n");
+				}
 		        break;
 		    }
 		
