@@ -4358,7 +4358,7 @@ int eval(AST *node, bool* state) {
     return 0;
 }
 
-
+/*
 int gen_incdec(AST *node, bool is_assign, int rx){
 
     AST *target = node->left;
@@ -4442,6 +4442,225 @@ int gen_incdec(AST *node, bool is_assign, int rx){
     // Pós-fixo: recupera o valor anterior.
     if(node->value == 0)
         EMIT_CODE(" POPD\r\n");
+
+    restore_gen_context(previous_context);
+
+    return 1;
+}
+*/
+
+
+int gen_incdec(AST *node, bool is_assign, int rx){
+
+    AST *target = node->left;
+
+    // Somente identificadores escalares nesta etapa.
+    if(!target || target->type != NODE_IDENT || !target->ident){
+        set_error(ERR_UNEXPECTED_TOKEN);
+        return 0;
+    }
+
+    if(is_assign){
+        set_error(ERR_UNEXPECTED_TOKEN);
+        return 0;
+    }
+
+    int var = find_vars(target->ident);
+
+    if(var == -1){
+        set_error(ERR_UNEXPECTED_TOKEN);
+        return 0;
+    }
+
+    // Vetores serão tratados na próxima etapa.
+    if(scope_var->var[var].is_array){
+        set_error(ERR_UNEXPECTED_TOKEN);
+        return 0;
+    }
+
+    bool isGlobal = scope_var->var[var].scope == GLOBAL;
+    bool isParam  = scope_var->var[var].scope == PARAM;
+    bool isWord   = scope_var->var[var].type == TYPE_WORD;
+
+    int offset = scope_var->var[var].addr;
+
+    bool isPostfix = node->value == 0;
+    bool isIncrement = node->type == NODE_INC;
+
+    GenContext previous_context = save_gen_context();
+
+    expression_width = isWord ? WIDTH_WORD : WIDTH_BYTE;
+    pointer_read_width = isWord ? 2 : 1;
+    word_decl = isWord;
+    word_attr = false;
+
+    // R2 é utilizado pelas rotinas de escrita local e parâmetro.
+    // Se rx > 2, R2 pode conter um valor ainda utilizado pela expressão.
+    bool preserve_r2 = rx > 2;
+
+    // -------------------------------------------------
+    // BYTE
+    // -------------------------------------------------
+
+    if(!isWord){
+
+        // Lê o valor original.
+        if(!gen_io_read(target, false)){
+            restore_gen_context(previous_context);
+            return 0;
+        }
+
+        // Pós-fixo: preserva o valor original.
+        if(isPostfix)
+            EMIT_CODE(" PUSHD\r\n");
+
+        if(preserve_r2)
+            EMIT_CODE(" PUSH R2\r\n");
+
+        // Preserva DR durante a configuração do IDC.
+        EMIT_CODE(" PUSHD\r\n");
+        EMIT_CODE(" STD 0x80\r\n");
+        EMIT_CODE(" IDC\r\n");
+        EMIT_CODE(" POPD\r\n");
+
+        if(isIncrement)
+            EMIT_CODE(" INCR\r\n");
+        else
+            EMIT_CODE(" DECR\r\n");
+
+        // Preserva o novo valor durante a gravação.
+        EMIT_CODE(" PUSHD\r\n");
+
+        if(isGlobal){
+
+            write_address_ident(target);
+            write_global_byte();
+
+        }else if(isParam){
+
+            write_param_byte(offset);
+            EMIT_CODE(" POPD\r\n");
+
+        }else{
+
+            write_local_byte(offset + 1);
+            EMIT_CODE(" POPD\r\n");
+        }
+
+        if(preserve_r2)
+            EMIT_CODE(" POP R2\r\n");
+
+        // Pós-fixo: recupera o valor anterior.
+        if(isPostfix)
+            EMIT_CODE(" POPD\r\n");
+
+    }
+
+    // -------------------------------------------------
+    // WORD
+    // -------------------------------------------------
+
+    else{
+
+        // Escolhe um par de registradores livres.
+        // O byte baixo fica no primeiro; o alto no segundo.
+		int low_rx = rx == 2 ? rx + 1 : rx;
+		int high_rx = rx == 1 ? rx + 2 : rx + 1;
+
+        // Precisamos de dois registradores disponíveis.
+        if(high_rx > 7){
+            set_error(ERR_UNEXPECTED_TOKEN);
+            restore_gen_context(previous_context);
+            return 0;
+        }
+
+        if(preserve_r2)
+            EMIT_CODE(" PUSH R2\r\n");
+
+        // Lê WORD: byte alto na pilha e baixo em DR.
+        if(!gen_io_read(target, false)){
+            restore_gen_context(previous_context);
+            return 0;
+        }
+
+        // Transfere o byte baixo para o registrador.
+        EMIT_CODE(" LD R%d\r\n", low_rx);
+
+        // Recupera o byte alto.
+        EMIT_CODE(" POP R%d\r\n", high_rx);
+
+        // Pós-fixo: reconstrói o valor original na pilha.
+        if(isPostfix){
+
+            EMIT_CODE(" STL R%d\r\n", high_rx);
+            EMIT_CODE(" PUSHD\r\n");
+
+            EMIT_CODE(" STL R%d\r\n", low_rx);
+            EMIT_CODE(" PUSHD\r\n");
+        }
+
+        // Configura IDC:
+        // low_rx  = byte baixo
+        // high_rx = byte alto
+        int idc = (1 << 6) | (high_rx << 3) | low_rx;
+
+        EMIT_CODE(" STD 0x%02X\r\n", idc);
+        EMIT_CODE(" IDC\r\n");
+
+        // Incrementa ou decrementa o par WORD.
+        if(isIncrement)
+            EMIT_CODE(" INCR\r\n");
+        else
+            EMIT_CODE(" DECR\r\n");
+
+        // Prepara o novo WORD para gravação.
+        // Byte alto na pilha; byte baixo em DR.
+        EMIT_CODE(" STL R%d\r\n", high_rx);
+        EMIT_CODE(" PUSHD\r\n");
+
+        EMIT_CODE(" STL R%d\r\n", low_rx);
+
+        if(isGlobal){
+
+            // A rotina global espera o byte baixo no topo
+            // e o byte alto logo abaixo.
+            EMIT_CODE(" PUSHD\r\n");
+
+            write_address_ident(target);
+            write_global_word();
+            
+        }else if(isParam){
+            write_param_word(offset);
+        }else{
+            write_local_word(offset + 1);
+        }
+
+        if(isPostfix){
+
+            // Recupera o valor original:
+            // primeiro baixo, depois alto.
+            EMIT_CODE(" POP R%d\r\n", low_rx);
+            EMIT_CODE(" POP R%d\r\n", high_rx);
+
+            if(preserve_r2)
+                EMIT_CODE(" POP R2\r\n");
+
+            // Resultado pós-fixo:
+            // byte alto na pilha e baixo em DR.
+            EMIT_CODE(" STL R%d\r\n", high_rx);
+            EMIT_CODE(" PUSHD\r\n");
+
+            EMIT_CODE(" STL R%d\r\n", low_rx);
+
+        }else{
+
+            if(preserve_r2)
+                EMIT_CODE(" POP R2\r\n");
+
+            // Resultado prefixo: relê o novo valor.
+            gen_io_read(target, false);
+        }
+    }
 
     restore_gen_context(previous_context);
 

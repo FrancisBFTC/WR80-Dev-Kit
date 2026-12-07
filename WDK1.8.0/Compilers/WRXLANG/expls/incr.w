@@ -1,13 +1,9 @@
 include "..\..\..\Libraries\SYS8\WRX\iosys.w"
 
-byte a = 10;
-byte b = 0;
-byte c = 0;
+word a = 10;
+word b = 0;
 
-b = a++;
-c = ++a;
+b = a++ + ++a;
 
-print("A: %u\n", a);
-print("B: %u\n", b);
-print("C: %u\n", c++);
-print("C: %u\n", c);
+print("A: %wu\n", a);
+print("B: %wu\n", b);
