@@ -1,10 +1,11 @@
 include "..\..\..\Libraries\SYS8\WRX\iosys.w"
 
-word numeros[3] = {1000, 2000, 3000};
-byte i = 0;
+if(1){
+    byte numeros[4] = {10, 20, 30, 40};
+    byte i = 0;
 
-print("POST: %wu\n", numeros[i++]++);
-print("VAL: %wu\n", numeros[0]);
+    print("RESULTADO: %u\n", numeros[i++]++);
 
-print("PRE: %wu\n", ++numeros[++i]);
-print("VAL: %wu\n", numeros[2]);
+    print("INDICE: %u\n", i);
+    print("VALOR: %u\n", numeros[0]);
+}

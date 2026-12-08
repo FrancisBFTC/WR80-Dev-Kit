@@ -4679,11 +4679,20 @@ int gen_incdec_pointer(AST *node, bool is_assign, int rx){
 
     PointerTargetInfo info;
 
-    if(!resolve_pointer_target(target, &info) ||
-       !info.isGlobal || info.isParam || info.isLocalAddr){
-        set_error(ERR_UNEXPECTED_TOKEN);
-        return 0;
-    }
+    if(!resolve_pointer_target(target, &info)){
+	    set_error(ERR_UNEXPECTED_TOKEN);
+	    return 0;
+	}
+	
+	bool isLocalVector =
+	    !info.isGlobal &&
+	    !info.isParam &&
+	    info.isLocalAddr;
+	
+	if(info.isParam || (!info.isGlobal && !isLocalVector)){
+	    set_error(ERR_UNEXPECTED_TOKEN);
+	    return 0;
+	}
 
     bool isWord = target->value == TYPE_WORD;
 
@@ -4703,7 +4712,9 @@ int gen_incdec_pointer(AST *node, bool is_assign, int rx){
     // -------------------------------------------------
 
     bool base_word = false;
-    AST *base = target->right;
+	bool base_is_array = false;
+	
+	AST *base = target->right;
 
     while(base &&
           base->type != NODE_IDENT &&
@@ -4718,21 +4729,40 @@ int gen_incdec_pointer(AST *node, bool is_assign, int rx){
 
     if(base && base->type == NODE_IDENT && base->ident){
 
-        int var = find_vars(base->ident);
-
-        if(var != -1)
-            base_word = scope_var->var[var].type == TYPE_WORD;
-    }
+	    int var = find_vars(base->ident);
+	
+	    if(var != -1){
+	        base_word = scope_var->var[var].type == TYPE_WORD;
+	        base_is_array = scope_var->var[var].is_array;
+	    }
+	}
+	
+	if(isLocalVector && !base_is_array){
+	    set_error(ERR_UNEXPECTED_TOKEN);
+	    restore_gen_context(previous_context);
+	    return 0;
+	}
 
     // -------------------------------------------------
     // Configura o contexto da expressão de endereço.
     // -------------------------------------------------
 
-    expression_width = WIDTH_WORD;
-    pointer_read_width = isWord ? 2 : 1;
+    if(isLocalVector){
 
-    word_decl = base_word;
-    word_attr = base_word;
+	    expression_width = WIDTH_BYTE;
+	    pointer_read_width = 1;
+	
+	    word_decl = false;
+	    word_attr = false;
+	
+	}else{
+	
+	    expression_width = WIDTH_WORD;
+	    pointer_read_width = isWord ? 2 : 1;
+	
+	    word_decl = base_word;
+	    word_attr = base_word;
+	}
 
     bool force_word_array_byte_index =
         isWord &&
@@ -4753,6 +4783,13 @@ int gen_incdec_pointer(AST *node, bool is_assign, int rx){
     //   byte alto na pilha
     //   byte baixo em DR
     // -------------------------------------------------
+	int address_rx = rx == 2 ? rx + 1 : rx;
+
+	if(isLocalVector && address_rx > 7){
+	    set_error(ERR_UNEXPECTED_TOKEN);
+	    restore_gen_context(previous_context);
+	    return 0;
+	}
 
     if(!gen(target->right, false, rx)){
         force_byte_index = previous_force_byte_index;
@@ -4761,7 +4798,10 @@ int gen_incdec_pointer(AST *node, bool is_assign, int rx){
     }
 
     // Configura P0:P1 com o endereço calculado.
-    write_address_opt();
+    if(!isLocalVector)
+	    write_address_opt();
+	else
+	    EMIT_CODE(" LD R%d\r\n", address_rx);
 
     force_byte_index = previous_force_byte_index;
 
@@ -4771,32 +4811,74 @@ int gen_incdec_pointer(AST *node, bool is_assign, int rx){
 
     if(!isWord){
 
-        // Lê o elemento usando o endereço já configurado.
-        EMIT_CODE(" IN P2\r\n");
-
-        // Preserva o valor original no pós-fixo.
-        if(isPostfix)
-            EMIT_CODE(" PUSHD\r\n");
-
-        // Configura IDC sem perder o valor em DR.
-        EMIT_CODE(" PUSHD\r\n");
-        EMIT_CODE(" STD 0x80\r\n");
-        EMIT_CODE(" IDC\r\n");
-        EMIT_CODE(" POPD\r\n");
-
-        if(isIncrement)
-            EMIT_CODE(" INCR\r\n");
-        else
-            EMIT_CODE(" DECR\r\n");
-
-        // Grava no mesmo endereço, sem recalculá-lo.
-        EMIT_CODE(" PUSHD\r\n");
-        EMIT_CODE(" POPD\r\n");
-        EMIT_CODE(" OUT P2\r\n");
-
-        // Pós-fixo retorna o valor anterior.
-        if(isPostfix)
-            EMIT_CODE(" POPD\r\n");
+		if(isLocalVector){
+		
+		    bool preserve_r2 = rx > 2;
+		
+		    // O endereço já está preservado em address_rx.
+		    // Lê o elemento local.
+		    EMIT_CODE(" SBP\r\n");
+		
+		    // Pós-fixo: preserva o valor original.
+		    if(isPostfix)
+		        EMIT_CODE(" PUSHD\r\n");
+		
+		    // Preserva R2 quando ele pertence ao contexto externo.
+		    if(preserve_r2)
+		        EMIT_CODE(" PUSH R2\r\n");
+		
+		    // Preserva o novo valor durante a gravação.
+		    EMIT_CODE(" PUSHD\r\n");
+		
+		    // R2 recebe o novo valor.
+		    EMIT_CODE(" LD R2\r\n");
+		
+		    // Recupera o endereço original.
+		    EMIT_CODE(" STL R%d\r\n", address_rx);
+		
+		    // Grava o novo valor no elemento local.
+		    EMIT_CODE(" SBW\r\n");
+		
+		    // Recupera o novo valor.
+		    EMIT_CODE(" POPD\r\n");
+		
+		    if(preserve_r2)
+		        EMIT_CODE(" POP R2\r\n");
+		
+		    // Pós-fixo retorna o valor anterior.
+		    if(isPostfix)
+		        EMIT_CODE(" POPD\r\n");
+		
+		}else{
+			
+			// Lê o elemento usando o endereço já configurado.
+	        EMIT_CODE(" IN P2\r\n");
+	
+	        // Preserva o valor original no pós-fixo.
+	        if(isPostfix)
+	            EMIT_CODE(" PUSHD\r\n");
+	
+	        // Configura IDC sem perder o valor em DR.
+	        EMIT_CODE(" PUSHD\r\n");
+	        EMIT_CODE(" STD 0x80\r\n");
+	        EMIT_CODE(" IDC\r\n");
+	        EMIT_CODE(" POPD\r\n");
+	
+	        if(isIncrement)
+	            EMIT_CODE(" INCR\r\n");
+	        else
+	            EMIT_CODE(" DECR\r\n");
+	
+	        // Grava no mesmo endereço, sem recalculá-lo.
+	        EMIT_CODE(" PUSHD\r\n");
+	        EMIT_CODE(" POPD\r\n");
+	        EMIT_CODE(" OUT P2\r\n");
+	
+	        // Pós-fixo retorna o valor anterior.
+	        if(isPostfix)
+	            EMIT_CODE(" POPD\r\n");
+	            
+		}
     }
 
     // -------------------------------------------------
