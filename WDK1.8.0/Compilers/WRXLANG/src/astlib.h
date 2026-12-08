@@ -4827,11 +4827,27 @@ int gen_incdec_pointer(AST *node, bool is_assign, int rx){
 		    if(preserve_r2)
 		        EMIT_CODE(" PUSH R2\r\n");
 		
-		    // Preserva o novo valor durante a gravação.
-		    EMIT_CODE(" PUSHD\r\n");
-		
-		    // R2 recebe o novo valor.
-		    EMIT_CODE(" LD R2\r\n");
+		    // Preserva o valor original durante a configuração do IDC.
+			EMIT_CODE(" PUSHD\r\n");
+			
+			// Configura IDC para operar diretamente sobre DR.
+			EMIT_CODE(" STD 0x80\r\n");
+			EMIT_CODE(" IDC\r\n");
+			
+			// Recupera o valor original.
+			EMIT_CODE(" POPD\r\n");
+			
+			// Executa o incremento ou decremento.
+			if(isIncrement)
+			    EMIT_CODE(" INCR\r\n");
+			else
+			    EMIT_CODE(" DECR\r\n");
+			
+			// Preserva o novo valor durante a gravação.
+			EMIT_CODE(" PUSHD\r\n");
+			
+			// R2 recebe o novo valor.
+			EMIT_CODE(" LD R2\r\n");
 		
 		    // Recupera o endereço original.
 		    EMIT_CODE(" STL R%d\r\n", address_rx);
