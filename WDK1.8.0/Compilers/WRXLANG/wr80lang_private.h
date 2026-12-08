@@ -5,19 +5,19 @@
 #define WR80LANG_PRIVATE_H
 
 /* VERSION DEFINITIONS */
-#define VER_STRING	"0.9.0.3001"
+#define VER_STRING	"0.9.0.3004"
 #define VER_MAJOR	0
 #define VER_MINOR	9
 #define VER_RELEASE	0
-#define VER_BUILD	3001
+#define VER_BUILD	3004
 #define COMPANY_NAME	"Wenderson (KiddieOS.Community)"
-#define FILE_VERSION	"0.9.0.3001"
+#define FILE_VERSION	"0.9.0.3004"
 #define FILE_DESCRIPTION	"WR80X Compiler Language (High-Level)"
 #define INTERNAL_NAME	""
 #define LEGAL_COPYRIGHT	""
 #define LEGAL_TRADEMARKS	""
 #define ORIGINAL_FILENAME	""
 #define PRODUCT_NAME	"WR80X Compiler"
-#define PRODUCT_VERSION	"0.9.0.3001"
+#define PRODUCT_VERSION	"0.9.0.3004"
 
 #endif /*WR80LANG_PRIVATE_H*/

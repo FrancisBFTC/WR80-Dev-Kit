@@ -340,6 +340,8 @@ Stmt* parse_statement();
 int eval(AST*, bool*);
 int gen(AST*, bool, int);
 int gen_stmt(Stmt*);
+int gen_incdec_ident(AST*, bool, int);
+int gen_incdec_pointer(AST*, bool, int);
 
 // Protótipos
 ExprWidth infer_node_width(AST *node);
@@ -4358,99 +4360,7 @@ int eval(AST *node, bool* state) {
     return 0;
 }
 
-/*
-int gen_incdec(AST *node, bool is_assign, int rx){
-
-    AST *target = node->left;
-
-    // Neste primeiro passo, somente identificadores escalares.
-    if(!target || target->type != NODE_IDENT || !target->ident){
-        set_error(ERR_UNEXPECTED_TOKEN);
-        return 0;
-    }
-
-    // ++/-- não são destinos de atribuição.
-    if(is_assign){
-        set_error(ERR_UNEXPECTED_TOKEN);
-        return 0;
-    }
-
-    int var = find_vars(target->ident);
-
-    if(var == -1){
-        set_error(ERR_UNDECLARED_VARIABLE);
-        return 0;
-    }
-
-    // Por enquanto, somente BYTE.
-    if(scope_var->var[var].type != TYPE_BYTE){
-        set_error(ERR_IMCOMPATIBLE_TYPE);
-        return 0;
-    }
-
-    GenContext previous_context = save_gen_context();
-
-    bool isGlobal = scope_var->var[var].scope == GLOBAL;
-    bool isParam  = scope_var->var[var].scope == PARAM;
-
-    int offset = scope_var->var[var].addr;
-
-    // A leitura deve ser BYTE.
-    expression_width = WIDTH_BYTE;
-    pointer_read_width = 1;
-    word_decl = false;
-    word_attr = false;
-
-    // Lê o valor original.
-    gen_io_read(target, false);
-
-    // Pós-fixo: preserva o valor original como resultado.
-    if(node->value == 0)
-        EMIT_CODE(" PUSHD\r\n");
-
-    // Preserva DR enquanto configuramos o IDC.
-    EMIT_CODE(" PUSHD\r\n");
-    EMIT_CODE(" STD 0x80\r\n");
-    EMIT_CODE(" IDC\r\n");
-    EMIT_CODE(" POPD\r\n");
-
-    // Executa o incremento ou decremento.
-    if(node->type == NODE_INC)
-        EMIT_CODE(" INCR\r\n");
-    else
-        EMIT_CODE(" DECR\r\n");
-
-    // Preserva o novo valor durante a gravação.
-    EMIT_CODE(" PUSHD\r\n");
-
-    if(isGlobal){
-
-        write_address_ident(target);
-        write_global_byte();
-
-    }else if(isParam){
-
-        write_param_byte(offset);
-        EMIT_CODE(" POPD\r\n");
-
-    }else{
-
-        write_local_byte(offset + 1);
-        EMIT_CODE(" POPD\r\n");
-    }
-
-    // Pós-fixo: recupera o valor anterior.
-    if(node->value == 0)
-        EMIT_CODE(" POPD\r\n");
-
-    restore_gen_context(previous_context);
-
-    return 1;
-}
-*/
-
-
-int gen_incdec(AST *node, bool is_assign, int rx){
+int gen_incdec_ident(AST *node, bool is_assign, int rx){
 
     AST *target = node->left;
 
@@ -4665,6 +4575,335 @@ int gen_incdec(AST *node, bool is_assign, int rx){
     restore_gen_context(previous_context);
 
     return 1;
+}
+
+
+typedef struct {
+    bool isGlobal;
+    bool isParam;
+    bool isLocalAddr;
+    int offset;
+} PointerTargetInfo;
+
+
+int resolve_pointer_target(AST *target, PointerTargetInfo *info){
+
+    if(!target || target->type != NODE_POINTER ||
+       !target->right || !info)
+        return 0;
+
+    memset(info, 0, sizeof(PointerTargetInfo));
+
+    AST *expr = target->right;
+
+    if(expr->type == NODE_IDENT && expr->ident){
+
+        int var = find_vars(expr->ident);
+
+        if(var == -1)
+            return 0;
+
+        info->isGlobal = scope_var->var[var].scope == GLOBAL;
+        info->isParam = scope_var->var[var].scope == PARAM ||
+                        scope_var->var[var].scopeval == PARAM;
+
+        info->offset = info->isParam
+            ? -scope_var->var[var].addr
+            : scope_var->var[var].addr;
+
+        return 1;
+    }
+
+    if(expr->type == NODE_NUM){
+        info->isGlobal = true;
+        return 1;
+    }
+
+    while(expr &&
+          expr->type != NODE_IDENT &&
+          expr->type != NODE_NUM){
+
+        if(expr->type == NODE_POINTER ||
+           expr->type == NODE_ADDRESS){
+
+            if(expr->type == NODE_ADDRESS)
+                info->isLocalAddr = true;
+
+            expr = expr->right;
+        }
+        else{
+            expr = expr->left;
+        }
+    }
+
+    if(!expr)
+        return 0;
+
+    if(expr->type == NODE_NUM){
+        info->isGlobal = true;
+        return 1;
+    }
+
+    if(expr->type != NODE_IDENT || !expr->ident)
+        return 0;
+
+    int var = find_vars(expr->ident);
+
+    if(var == -1)
+        return 0;
+
+    info->isGlobal = scope_var->var[var].scope == GLOBAL;
+
+    info->isParam = scope_var->var[var].scope == PARAM ||
+                    scope_var->var[var].scopeval == PARAM;
+
+    info->isLocalAddr = info->isLocalAddr && !info->isGlobal;
+
+    info->offset = info->isParam
+        ? -scope_var->var[var].addr
+        : scope_var->var[var].addr;
+
+    return 1;
+}
+
+
+
+int gen_incdec_pointer(AST *node, bool is_assign, int rx){
+
+    AST *target = node->left;
+
+    if(!target || target->type != NODE_POINTER || is_assign){
+        set_error(ERR_UNEXPECTED_TOKEN);
+        return 0;
+    }
+
+    PointerTargetInfo info;
+
+    if(!resolve_pointer_target(target, &info) ||
+       !info.isGlobal || info.isParam || info.isLocalAddr){
+        set_error(ERR_UNEXPECTED_TOKEN);
+        return 0;
+    }
+
+    bool isWord = target->value == TYPE_WORD;
+
+    if(target->value != TYPE_BYTE && target->value != TYPE_WORD){
+        set_error(ERR_UNEXPECTED_TOKEN);
+        return 0;
+    }
+
+    bool isPostfix = node->value == 0;
+    bool isIncrement = node->type == NODE_INC;
+
+    GenContext previous_context = save_gen_context();
+    bool previous_force_byte_index = force_byte_index;
+
+    // -------------------------------------------------
+    // Identifica o tipo do vetor-base.
+    // -------------------------------------------------
+
+    bool base_word = false;
+    AST *base = target->right;
+
+    while(base &&
+          base->type != NODE_IDENT &&
+          base->type != NODE_NUM){
+
+        if(base->type == NODE_POINTER ||
+           base->type == NODE_ADDRESS)
+            base = base->right;
+        else
+            base = base->left;
+    }
+
+    if(base && base->type == NODE_IDENT && base->ident){
+
+        int var = find_vars(base->ident);
+
+        if(var != -1)
+            base_word = scope_var->var[var].type == TYPE_WORD;
+    }
+
+    // -------------------------------------------------
+    // Configura o contexto da expressão de endereço.
+    // -------------------------------------------------
+
+    expression_width = WIDTH_WORD;
+    pointer_read_width = isWord ? 2 : 1;
+
+    word_decl = base_word;
+    word_attr = base_word;
+
+    bool force_word_array_byte_index =
+        isWord &&
+        target->right &&
+        target->right->type == NODE_ADD &&
+        target->right->right &&
+        target->right->right->type == NODE_SHT_LEFT &&
+        target->right->right->left &&
+        infer_eval_width(target->right->right->left) == WIDTH_BYTE;
+
+    force_byte_index =
+        previous_force_byte_index || force_word_array_byte_index;
+
+    // -------------------------------------------------
+    // Calcula o endereço UMA ÚNICA VEZ.
+    //
+    // Resultado:
+    //   byte alto na pilha
+    //   byte baixo em DR
+    // -------------------------------------------------
+
+    if(!gen(target->right, false, rx)){
+        force_byte_index = previous_force_byte_index;
+        restore_gen_context(previous_context);
+        return 0;
+    }
+
+    // Configura P0:P1 com o endereço calculado.
+    write_address_opt();
+
+    force_byte_index = previous_force_byte_index;
+
+    // -------------------------------------------------
+    // BYTE
+    // -------------------------------------------------
+
+    if(!isWord){
+
+        // Lê o elemento usando o endereço já configurado.
+        EMIT_CODE(" IN P2\r\n");
+
+        // Preserva o valor original no pós-fixo.
+        if(isPostfix)
+            EMIT_CODE(" PUSHD\r\n");
+
+        // Configura IDC sem perder o valor em DR.
+        EMIT_CODE(" PUSHD\r\n");
+        EMIT_CODE(" STD 0x80\r\n");
+        EMIT_CODE(" IDC\r\n");
+        EMIT_CODE(" POPD\r\n");
+
+        if(isIncrement)
+            EMIT_CODE(" INCR\r\n");
+        else
+            EMIT_CODE(" DECR\r\n");
+
+        // Grava no mesmo endereço, sem recalculá-lo.
+        EMIT_CODE(" PUSHD\r\n");
+        EMIT_CODE(" POPD\r\n");
+        EMIT_CODE(" OUT P2\r\n");
+
+        // Pós-fixo retorna o valor anterior.
+        if(isPostfix)
+            EMIT_CODE(" POPD\r\n");
+    }
+
+    // -------------------------------------------------
+    // WORD
+    // -------------------------------------------------
+
+    else{
+
+        int low_rx = rx == 2 ? rx + 1 : rx;
+        int high_rx = rx == 1 ? rx + 2 : rx + 1;
+
+        if(high_rx > 7){
+            set_error(ERR_UNEXPECTED_TOKEN);
+            restore_gen_context(previous_context);
+            return 0;
+        }
+
+        // Lê WORD:
+        // byte alto na pilha e byte baixo em DR.
+        read_global_word();
+
+        EMIT_CODE(" LD R%d\r\n", low_rx);
+        EMIT_CODE(" POP R%d\r\n", high_rx);
+
+        // Preserva o valor original no pós-fixo.
+        if(isPostfix){
+
+            EMIT_CODE(" STL R%d\r\n", high_rx);
+            EMIT_CODE(" PUSHD\r\n");
+
+            EMIT_CODE(" STL R%d\r\n", low_rx);
+            EMIT_CODE(" PUSHD\r\n");
+        }
+
+        // Configura o par de registradores no IDC.
+        int idc = (1 << 6) | (high_rx << 3) | low_rx;
+
+        EMIT_CODE(" STD 0x%02X\r\n", idc);
+        EMIT_CODE(" IDC\r\n");
+
+        if(isIncrement)
+            EMIT_CODE(" INCR\r\n");
+        else
+            EMIT_CODE(" DECR\r\n");
+
+        // Prepara o novo WORD:
+        // byte alto na pilha e byte baixo em DR.
+        EMIT_CODE(" STL R%d\r\n", high_rx);
+        EMIT_CODE(" PUSHD\r\n");
+
+        EMIT_CODE(" STL R%d\r\n", low_rx);
+        EMIT_CODE(" PUSHD\r\n");
+
+        // Grava usando P0:P1, ainda apontando
+        // para o endereço original.
+        write_global_word();
+
+        if(isPostfix){
+
+            // Recupera o valor anterior.
+            EMIT_CODE(" POP R%d\r\n", low_rx);
+            EMIT_CODE(" POP R%d\r\n", high_rx);
+
+            // Resultado pós-fixo:
+            // byte alto na pilha e byte baixo em DR.
+            EMIT_CODE(" STL R%d\r\n", high_rx);
+            EMIT_CODE(" PUSHD\r\n");
+
+            EMIT_CODE(" STL R%d\r\n", low_rx);
+
+        }else{
+
+            // Resultado prefixo: reconstrói o novo WORD.
+            EMIT_CODE(" STL R%d\r\n", high_rx);
+            EMIT_CODE(" PUSHD\r\n");
+
+            EMIT_CODE(" STL R%d\r\n", low_rx);
+        }
+    }
+
+    restore_gen_context(previous_context);
+
+    return 1;
+}
+
+
+int gen_incdec(AST *node, bool is_assign, int rx){
+
+    AST *target = node->left;
+
+    if(!target){
+        set_error(ERR_UNEXPECTED_TOKEN);
+        return 0;
+    }
+
+    // Incremento/decremento de identificadores.
+    if(target->type == NODE_IDENT && target->ident){
+        return gen_incdec_ident(node, is_assign, rx);
+    }
+
+    // Incremento/decremento de elementos indexados.
+    if(target->type == NODE_POINTER){
+        return gen_incdec_pointer(node, is_assign, rx);
+    }
+
+    set_error(ERR_UNEXPECTED_TOKEN);
+    return 0;
 }
 
 

@@ -1,9 +1,10 @@
 include "..\..\..\Libraries\SYS8\WRX\iosys.w"
 
-word vector[5] = {500, 400, 300, 200, 100};
-if(1){
-	byte i = 5;
-	while(i != 0){
-		print("%wu ", vector[--i]);
-	}
-}
+word numeros[3] = {1000, 2000, 3000};
+byte i = 0;
+
+print("POST: %wu\n", numeros[i++]++);
+print("VAL: %wu\n", numeros[0]);
+
+print("PRE: %wu\n", ++numeros[++i]);
+print("VAL: %wu\n", numeros[2]);
