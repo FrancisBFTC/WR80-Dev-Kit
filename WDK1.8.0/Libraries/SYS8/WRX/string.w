@@ -8,11 +8,8 @@ byte length(word str){
 }
 
 byte compare(word str1, word str2){
-	while(*str1 || *str2){
-		if(*str1 != *str2)
+	while(*str1 || *str2)
+		if(*str1++ != *str2++)
 			return 1;
-		str1 = str1 + 1;
-		str2 = str2 + 1;
-	}
-	return (*str1 || *str2);
+	return 0;
 }

@@ -1,6 +1,3 @@
-byte UNSIGNED 	= 0;
-byte SIGNED		= 1;
-
 byte print_char(byte c) 
 	0x1003 = c;
 
@@ -62,22 +59,18 @@ byte print_num_16(word x, byte t){
 }
 
 byte puts(word A){
-	while(*A){
-		print_char(*A);
-		A = A + 1;
-	}
+	while(*A)
+		print_char(*++A);
 }
 
 byte print(word char, byte args){
 	byte j = 0;
-	byte X;
-	byte Y;
 	while(*char){
 		if(*char != '%'){
 			if(*char != '\')
 				print_char(*char);
 			else{
-				char = char + 1;
+				++char;
 				if(*char == 'n')
 					print_char(0x0A);
 				else if(*char == 't')
@@ -85,43 +78,39 @@ byte print(word char, byte args){
 				else{
 					print_char(*char);
 				}
-				char = char + 1;
+				++char;
 				continue;
 			}
 		}else{
-			char = char + 1;
+			++char;
 			byte arg = *(&args + j);
 			if(*char == 'd')
-				print_num(arg, SIGNED);
+				print_num(arg, 1); 	// SIGNED
 			else if(*char == 'u')
-				print_num(arg, UNSIGNED);
+				print_num(arg, 0);	// UNSIGNED
 			else if(*char == 'x')
 				print_hex(arg, 8);
 			else if(*char == 'a')
 				print_char(arg);
 			else if(*char == 'w'){
-				word jw = j;
+				word jw = j++;
 				word value = *(&args + jw);
-				byte sign;
-				j = j + 1;
+				byte sign = 1;		// SIGNED
 				if(*(char+1) == 'u'){
-					sign = UNSIGNED;
-					char = char + 1;
-				}else{
-					sign = SIGNED;
+					sign = 0;
+					++char;
 				}
 				print_num_16(value, sign);
 			}else if(*char == 's'){
-				word jw = j;
+				word jw = j++;
 				word string = *(&args + jw);
 				puts(string);
-				j = j + 1;
 			}
 			
-			char = char + 1;
+			++char;
 			j = j + 1;
 			continue;
 		}
-		char = char + 1;
+		++char;
 	}
 }

@@ -14,5 +14,3 @@ else
 	print("E diferente\n");
 	
 print("Tamanho: %u\n", length(&string));
-
-asm { "STD 1", "LD R0" }

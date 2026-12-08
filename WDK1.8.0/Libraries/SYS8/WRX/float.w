@@ -1,6 +1,3 @@
-byte UNSIGNED 	= 0;
-byte SIGNED		= 1;
-
 byte print_char(byte c) 
 	0x1003 = c;
 
@@ -71,7 +68,7 @@ byte print_float_16(word x){
 
                 mask = 1;
                 mask = mask << k;
-                mask = mask - 1;
+                --mask;
 				
                 fraction = mantissa & mask;
                 fraction = fraction << (16 - k);
@@ -86,7 +83,7 @@ byte print_float_16(word x){
         }
     }
 
-    print_num_16(integer, UNSIGNED);
+    print_num_16(integer, 0);	// UNSIGNED
     print_char('.');
 
     i = 0;

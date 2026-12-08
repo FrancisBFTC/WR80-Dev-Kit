@@ -40,7 +40,7 @@ byte primorial(byte a){
 }
 
 word factorial_16(word a) {
-	if(a == 0 || a == 1){
+	if(a < 2){
 		return 1;
 	}else{
 		return a * factorial_16(a - 1);
