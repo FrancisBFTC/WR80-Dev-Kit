@@ -98,38 +98,39 @@ __main:
  STD 2
  ADD R0
  LD R0
- STD 0x01
- IDC
- INCR
- IN P2
- PUSHD
- DECR
- IN P2
  LD R0
- POP R1
+ SBP
+ PUSHD
+ STD 0x40
+ IDC
+ INCR
+ STL R0
+ SBP
+ LD R1
+ POP R3
+ STL R3
+ PUSHD
  STL R1
  PUSHD
- STL R0
- PUSHD
- STD 0x48
+ STD 0x59
  IDC
  INCR
  STL R1
- PUSHD
+ LD R2
  STL R0
- PUSHD
- STD 0x01
+ SBW
+ STD 0x40
  IDC
- POPD
- OUT P2
- INCR
- POPD
- OUT P2
- POP R0
- POP R1
- STL R1
- PUSHD
+ DECR
+ STL R3
+ LD R2
  STL R0
+ SBW
+ POP R1
+ POP R3
+ STL R3
+ PUSHD
+ STL R1
  PUSHD
  JP @+17
  DB "POSTFIX: %wu\n",0
@@ -173,32 +174,33 @@ __main:
  STD 2
  ADD R0
  LD R0
- STD 0x01
- IDC
- INCR
- IN P2
- PUSHD
- DECR
- IN P2
  LD R0
- POP R1
- STD 0x48
+ SBP
+ PUSHD
+ STD 0x40
+ IDC
+ INCR
+ STL R0
+ SBP
+ LD R1
+ POP R3
+ STD 0x59
  IDC
  INCR
  STL R1
- PUSHD
+ LD R2
  STL R0
- PUSHD
- STD 0x01
+ SBW
+ STD 0x40
  IDC
- POPD
- OUT P2
- INCR
- POPD
- OUT P2
- STL R1
- PUSHD
+ DECR
+ STL R3
+ LD R2
  STL R0
+ SBW
+ STL R3
+ PUSHD
+ STL R1
  PUSHD
  JP @+16
  DB "PREFIX: %wu\n",0
@@ -242,38 +244,39 @@ __main:
  STD 2
  ADD R0
  LD R0
- STD 0x01
- IDC
- INCR
- IN P2
- PUSHD
- DECR
- IN P2
  LD R0
- POP R1
+ SBP
+ PUSHD
+ STD 0x40
+ IDC
+ INCR
+ STL R0
+ SBP
+ LD R1
+ POP R3
+ STL R3
+ PUSHD
  STL R1
  PUSHD
- STL R0
- PUSHD
- STD 0x48
+ STD 0x59
  IDC
  DECR
  STL R1
- PUSHD
+ LD R2
  STL R0
- PUSHD
- STD 0x01
+ SBW
+ STD 0x40
  IDC
- POPD
- OUT P2
- INCR
- POPD
- OUT P2
- POP R0
- POP R1
- STL R1
- PUSHD
+ DECR
+ STL R3
+ LD R2
  STL R0
+ SBW
+ POP R1
+ POP R3
+ STL R3
+ PUSHD
+ STL R1
  POPD
  STD 0x02
  SHL 1
@@ -1802,4 +1805,4 @@ _wrx_div:
 
 __end:
 
-The file 'incr.hex' was compiled successfully with 7407 bytes!
+The file 'incr.hex' was compiled successfully with 7418 bytes!
