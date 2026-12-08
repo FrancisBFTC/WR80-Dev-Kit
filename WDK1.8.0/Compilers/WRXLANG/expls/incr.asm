@@ -7,81 +7,135 @@ __main:
  PUSH R0
  STD 0x01
  JZ endif_38
- STD 4
+ STD 6
  SSP
- STD 0x0A
- LD R2
- STD 2
- SBW
- STD 0x14
+ STD 0x12
+ PUSHD
+ STD 0xFE
  LD R2
  STD 3
  SBW
- STD 0x1E
+ POPD
  LD R2
- STD 4
+ STD 2
  SBW
- STD 0x28
+ STD 0x34
+ PUSHD
+ STD 0xFF
  LD R2
  STD 5
  SBW
- STD 1
- SSP
+ POPD
+ LD R2
+ STD 4
+ SBW
+ STD 0xAB
+ PUSHD
  STD 0x00
  LD R2
- STD 6
+ STD 7
  SBW
- STD 6
- SBP
- PUSHD
- PUSHD
- STD 0x80
- IDC
  POPD
- INCR
- PUSHD
  LD R2
  STD 6
  SBW
- POPD
- POPD
+ STD 0x02
+ SHL 1
+ LD R0
+ STD 2
+ ADD R0
+ LD R1
+ SBP
+ PUSHD
+ STD 0x49
+ IDC
+ INCR
+ STL R1
+ SBP
+ PUSHD
+ STD 0x01
+ SHL 1
+ LD R0
+ STD 2
+ ADD R0
+ LD R1
+ SBP
+ PUSHD
+ STD 0x49
+ IDC
+ INCR
+ STL R1
+ SBP
+ PUSHD
+ STD 0x00
+ SHL 1
+ LD R0
+ STD 2
+ ADD R0
+ LD R1
+ SBP
+ PUSHD
+ STD 0x49
+ IDC
+ INCR
+ STL R1
+ SBP
+ PUSHD
+ JP @+23
+ DB "ANTES: %wu %wu %wu\n",0
+ STD (@-21) >> 8
+ PUSHD
+ STD (@-24) & 0xFF
+ PUSHD
+ CALL print
+ LD R0
+ STD -8
+ SSP
+ STL R0
+ STD 0x00
+ SHL 1
  LD R0
  STD 2
  ADD R0
  LD R0
- SBP
+ STD 0x01
+ IDC
+ INCR
+ IN P2
  PUSHD
+ DECR
+ IN P2
+ LD R0
+ POP R1
+ STL R1
  PUSHD
- STD 0x80
+ STL R0
+ PUSHD
+ STD 0x48
+ IDC
+ INCR
+ STL R1
+ PUSHD
+ STL R0
+ PUSHD
+ STD 0x01
  IDC
  POPD
+ OUT P2
  INCR
- PUSHD
- LD R2
- STL R0
- SBW
  POPD
- POPD
+ OUT P2
+ POP R0
+ POP R1
+ STL R1
  PUSHD
- JP @+18
- DB "RESULTADO: %u\n",0
- STD (@-16) >> 8
- PUSHD
- STD (@-19) & 0xFF
- PUSHD
- CALL print
- LD R0
- STD -3
- SSP
  STL R0
- STD 6
- SBP
  PUSHD
- JP @+15
- DB "INDICE: %u\n",0
- STD (@-13) >> 8
+ JP @+17
+ DB "POSTFIX: %wu\n",0
+ STD (@-15) >> 8
  PUSHD
- STD (@-16) & 0xFF
+ STD (@-18) & 0xFF
  PUSHD
  CALL print
  LD R0
@@ -89,23 +143,164 @@ __main:
  SSP
  STL R0
  STD 0x00
+ SHL 1
  LD R0
  STD 2
  ADD R0
+ LD R1
  SBP
  PUSHD
- JP @+14
- DB "VALOR: %u\n",0
- STD (@-12) >> 8
+ STD 0x49
+ IDC
+ INCR
+ STL R1
+ SBP
  PUSHD
- STD (@-15) & 0xFF
+ JP @+16
+ DB "DEPOIS: %wu\n",0
+ STD (@-14) >> 8
+ PUSHD
+ STD (@-17) & 0xFF
+ PUSHD
+ CALL print
+ LD R0
+ STD -4
+ SSP
+ STL R0
+ STD 0x01
+ SHL 1
+ LD R0
+ STD 2
+ ADD R0
+ LD R0
+ STD 0x01
+ IDC
+ INCR
+ IN P2
+ PUSHD
+ DECR
+ IN P2
+ LD R0
+ POP R1
+ STD 0x48
+ IDC
+ INCR
+ STL R1
+ PUSHD
+ STL R0
+ PUSHD
+ STD 0x01
+ IDC
+ POPD
+ OUT P2
+ INCR
+ POPD
+ OUT P2
+ STL R1
+ PUSHD
+ STL R0
+ PUSHD
+ JP @+16
+ DB "PREFIX: %wu\n",0
+ STD (@-14) >> 8
+ PUSHD
+ STD (@-17) & 0xFF
  PUSHD
  CALL print
  LD R0
  STD -3
  SSP
  STL R0
- STD -5
+ STD 0x01
+ SHL 1
+ LD R0
+ STD 2
+ ADD R0
+ LD R1
+ SBP
+ PUSHD
+ STD 0x49
+ IDC
+ INCR
+ STL R1
+ SBP
+ PUSHD
+ JP @+16
+ DB "DEPOIS: %wu\n",0
+ STD (@-14) >> 8
+ PUSHD
+ STD (@-17) & 0xFF
+ PUSHD
+ CALL print
+ LD R0
+ STD -4
+ SSP
+ STL R0
+ STD 0x02
+ SHL 1
+ LD R0
+ STD 2
+ ADD R0
+ LD R0
+ STD 0x01
+ IDC
+ INCR
+ IN P2
+ PUSHD
+ DECR
+ IN P2
+ LD R0
+ POP R1
+ STL R1
+ PUSHD
+ STL R0
+ PUSHD
+ STD 0x48
+ IDC
+ DECR
+ STL R1
+ PUSHD
+ STL R0
+ PUSHD
+ STD 0x01
+ IDC
+ POPD
+ OUT P2
+ INCR
+ POPD
+ OUT P2
+ POP R0
+ POP R1
+ STL R1
+ PUSHD
+ STL R0
+ POPD
+ STD 0x02
+ SHL 1
+ LD R0
+ STD 2
+ ADD R0
+ LD R1
+ SBP
+ PUSHD
+ STD 0x49
+ IDC
+ INCR
+ STL R1
+ SBP
+ PUSHD
+ JP @+20
+ DB "DECREMENTO: %wu\n",0
+ STD (@-18) >> 8
+ PUSHD
+ STD (@-21) & 0xFF
+ PUSHD
+ CALL print
+ LD R0
+ STD -4
+ SSP
+ STL R0
+ STD -6
  SSP
 endif_38:
  JP __end
@@ -1607,4 +1802,4 @@ _wrx_div:
 
 __end:
 
-The file 'incr.hex' was compiled successfully with 6507 bytes!
+The file 'incr.hex' was compiled successfully with 7407 bytes!
