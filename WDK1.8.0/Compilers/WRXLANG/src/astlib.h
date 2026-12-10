@@ -137,7 +137,9 @@ typedef enum {
 	TOK_RETURN,
 	TOK_ASM,
 	TOK_INC,
-	TOK_DEC
+	TOK_DEC,
+	TOK_GLOBAL,
+	TOK_LOCAL
 } TokenType;
 
 
@@ -202,6 +204,12 @@ typedef enum {
 } VarType;
 
 typedef enum {
+    PARAM_SCOPE_AUTO,
+    PARAM_SCOPE_GLOBAL,
+    PARAM_SCOPE_LOCAL
+} ParamScopeMode;
+
+typedef enum {
     GLOBAL,
     LOCAL,
     PARAM
@@ -229,6 +237,7 @@ typedef struct {
     VarType type;
     ScopeType scope;
     ScopeType scopeval;
+    ParamScopeMode param_mode;
     
     // Vetores
     int array_size;
@@ -410,6 +419,7 @@ typedef struct {
     VarType ret_type;
     int param_count;
     VarType param_types[MAX_PARAMS]; // CHANGE
+    ParamScopeMode param_modes[MAX_PARAMS];
 } Function;
 
 #define MAX_FUNCTIONS 64
@@ -466,7 +476,7 @@ bool add_function(const char *name, VarType type, int param_count) {
 
 // CHANGE
 
-bool add_function(const char *name, VarType type, int param_count, const VarType *param_types) {
+bool add_function(const char *name, VarType type, int param_count, const VarType *param_types, const ParamScopeMode *param_modes) {
     if (find_function(name) != -1) {
         printf("[error] function '%s' already exists\n", name);
         return false;
@@ -484,8 +494,10 @@ bool add_function(const char *name, VarType type, int param_count, const VarType
     func->ret_type = type;
     func->param_count = param_count;
 
-    for (int i = 0; i < param_count; i++)
-        func->param_types[i] = param_types[i];
+    for (int i = 0; i < param_count; i++){
+	    func->param_types[i] = param_types[i];
+	    func->param_modes[i] = param_modes[i];
+	}
 
     funccount++;
     return true;
@@ -567,6 +579,7 @@ bool add_var(char *name, VarType type, ScopeType scope, int addr) {
     current_scope->var[i].addr = addr;
     current_scope->var[i].array_size = 1;
     current_scope->var[i].is_array = false;
+    current_scope->var[i].param_mode = PARAM_SCOPE_AUTO;
     current_scope->vars++;
     
     return true;
@@ -781,8 +794,9 @@ void wrx_lexer(char *src) {
 			else if (!strcmp(buf, "word")) 		add_token(TOK_WORD, 0, buf, line);
 			else if (!strcmp(buf, "return")) 	add_token(TOK_RETURN, 0, buf, line);
 			else if (!strcmp(buf, "asm"))		add_token(TOK_ASM, 0, buf, line);
-
-            else add_token(TOK_IDENT,0,buf,line);
+			else if (!strcmp(buf, "global"))	add_token(TOK_GLOBAL, 0, buf, line);
+			else if (!strcmp(buf, "local"))		add_token(TOK_LOCAL, 0, buf, line);
+            else 								add_token(TOK_IDENT,0,buf,line);
 
             continue;
         }
@@ -1935,16 +1949,33 @@ Stmt* parse_function() {
 	stack_i = 0;
     int param_count = 0;
     VarType param_types[MAX_PARAMS]; // CHANGE
+    ParamScopeMode param_modes[MAX_PARAMS];
+    
 	enter_scope(PARSER, STMT_FUNCTION);
 	
     if (!match(TOK_RPAREN)) {
     	int param_i = 4;
         while (1) {
 
-            VarType ptype;
-            if (match(TOK_BYTE)) ptype = TYPE_BYTE;
-            else if (match(TOK_WORD)) ptype = TYPE_WORD;
-            else return NULL;
+            ParamScopeMode param_mode = PARAM_SCOPE_AUTO;
+
+			if(match(TOK_GLOBAL))
+			    param_mode = PARAM_SCOPE_GLOBAL;
+			else if(match(TOK_LOCAL))
+			    param_mode = PARAM_SCOPE_LOCAL;
+			
+			VarType ptype;
+			if(match(TOK_BYTE))
+			    ptype = TYPE_BYTE;
+			else if(match(TOK_WORD))
+			    ptype = TYPE_WORD;
+			else
+			    return NULL;
+			
+			if(param_mode != PARAM_SCOPE_AUTO && ptype != TYPE_WORD){
+			    set_error(ERR_IMCOMPATIBLE_TYPE);
+			    return NULL;
+			}
 
             Token *pt = peek();
             expect(TOK_IDENT, ERR_UNEXPECTED_TOKEN);
@@ -1957,9 +1988,14 @@ Stmt* parse_function() {
 			
 
 			char* varname = strdup(pt->text);
-            if(!add_var(varname, ptype, PARAM, param_i)) return NULL;
-            param_types[param_count] = ptype; // CHANGE
-            param_count++;
+            if(!add_var(varname, ptype, PARAM, param_i)) 
+				return NULL;
+				
+            current_scope->var[current_scope->vars - 1].param_mode = param_mode;
+			param_types[param_count] = ptype; // CHANGE
+            param_modes[param_count] = param_mode;
+            
+			param_count++;
             param_i += ptype;
 
             if (match(TOK_RPAREN))
@@ -1973,7 +2009,7 @@ Stmt* parse_function() {
     //add_function(name, ret, param_count);
     
     // CHANGE
-	if (!add_function(name, ret, param_count, param_types))
+	if (!add_function(name, ret, param_count, param_types, param_modes))
     	return NULL;
 
     //expect(TOK_LBRACE, ERR_EXPECT_LBRACE);
