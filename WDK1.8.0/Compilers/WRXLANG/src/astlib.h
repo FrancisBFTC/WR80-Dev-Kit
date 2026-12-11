@@ -3246,6 +3246,93 @@ void write_param_word(int offset){
     EMIT_CODE(" SBW\r\n");	
 }
 
+// Escreve BYTE usando offset dinâmico em um registrador.
+// R2 já deve conter o valor a ser escrito.
+void write_param_byte_dynamic(int offset_rx){
+
+    EMIT_CODE(" STL R%d\r\n", offset_rx);
+    EMIT_CODE(" SBW\r\n");
+}
+
+// Escreve WORD usando offset dinâmico.
+// R2 contém o byte baixo e high_rx contém o byte alto.
+void write_param_word_dynamic(int offset_rx, int high_rx){
+
+	EMIT_CODE(" STD 0x80\r\n");
+	EMIT_CODE(" IDC\r\n");
+    // Escreve o byte baixo.
+    EMIT_CODE(" STL R%d\r\n", offset_rx);
+    EMIT_CODE(" INCR\r\n");
+    EMIT_CODE(" SBW\r\n");
+
+    // Prepara e escreve o byte alto.
+    EMIT_CODE(" STL R%d\r\n", high_rx);
+    EMIT_CODE(" LD R2\r\n");
+
+    EMIT_CODE(" STL R%d\r\n", offset_rx);
+	EMIT_CODE(" SBW\r\n");
+}
+
+int write_local_param_pointer(int param_offset, bool isWord, int rx){
+
+    // Seleciona registradores temporários.
+    // R2 é reservado para o valor utilizado por SBW.
+    int offset_rx = rx + 1;
+
+    if(offset_rx == 2)
+        offset_rx++;
+
+    int high_rx = offset_rx + 1;
+
+    if(high_rx == 2)
+        high_rx++;
+
+    if(offset_rx > 7 || (isWord && high_rx > 7)){
+        set_error(ERR_UNEXPECTED_TOKEN);
+        return 0;
+    }
+
+    // Preserva o valor da expressão.
+    // BYTE: DR -> R2.
+    // WORD: DR -> R2 (baixo), pilha -> high_rx (alto).
+    EMIT_CODE(" LD R2\r\n");
+
+    if(isWord)
+        EMIT_CODE(" POP R%d\r\n", high_rx);
+
+    // Recupera o endereço armazenado no parâmetro local.
+    EMIT_CODE(" STD %d\r\n", param_offset);
+    EMIT_CODE(" ABP\r\n");
+    EMIT_CODE(" LD R%d\r\n", offset_rx);
+
+    // Salva o BP da função atual.
+    EMIT_CODE(" PUSHB\r\n");
+
+    // Recupera o BP do chamador (byte alto).
+    EMIT_CODE(" STD 1\r\n");
+    EMIT_CODE(" ABP\r\n");
+    EMIT_CODE(" PUSHD\r\n");
+
+    // Recupera o BP do chamador (byte baixo).
+    EMIT_CODE(" CDR\r\n");
+    EMIT_CODE(" ABP\r\n");
+    EMIT_CODE(" PUSHD\r\n");
+
+    // BP passa a apontar para o frame do chamador.
+    EMIT_CODE(" POPB\r\n");
+
+    // Escreve usando o offset positivo do chamador.
+    if(isWord)
+        write_param_word_dynamic(offset_rx, high_rx);
+    else
+        write_param_byte_dynamic(offset_rx);
+
+    // Restaura o BP da função atual.
+    EMIT_CODE(" POPB\r\n");
+
+    return 1;
+}
+
 // Escreve byte local na atribuição
 void write_local_byte_assign(){
 	EMIT_CODE(" POP R0\r\n");
@@ -3382,6 +3469,8 @@ int gen_io_write(AST *node, bool is_assign, int rx){
     bool isLocalAddr = false; // PROVISORY
     is_param = false;
     int offset = 0;
+    int pointer_var = -1;
+	bool isLocalParam = false;
 		
 	word_decl = false;
 	word_attr = false;
@@ -3477,6 +3566,14 @@ int gen_io_write(AST *node, bool is_assign, int rx){
             	isGlobal = scope_var->var[idx].scope == GLOBAL;
 	            isParam = scope_var->var[idx].scope == PARAM;
 	            isWord = scope_var->var[idx].type == TYPE_WORD;
+    			
+				pointer_var = idx;
+				isLocalParam =	scope_var->var[idx].scope == PARAM &&
+				    			scope_var->var[idx].param_mode == PARAM_SCOPE_LOCAL;
+				
+				if(isLocalParam && node->left->type == NODE_POINTER)
+				    target_word = rhs_width == WIDTH_WORD;
+    
 	            word_decl = isWord;
 	            offset = (isParam) ? -scope_var->var[idx].addr : scope_var->var[idx].addr;
 	            if(is_param){
@@ -3494,13 +3591,31 @@ int gen_io_write(AST *node, bool is_assign, int rx){
 			    gen_zero_extend_word(ctx.RX);
 			}
 			
+			// Escrita através de parâmetro LOCAL.
+			if(isLocalParam && !isLocalAddr &&
+			   node->left->type == NODE_POINTER &&
+			   node->left->right &&
+			   node->left->right->type == NODE_IDENT){
+			
+			    int ok = write_local_param_pointer(
+			        scope_var->var[pointer_var].addr,
+			        target_word,
+			        rx
+			    );
+			
+			    pointer_read_width = previous_pointer_read_width;
+			    expression_width = previous_expression_width;
+			
+			    return ok;
+			}
+
 			save_lresult();
 			
 			if(node->left->type == NODE_NUM)
 			    expression_width = WIDTH_WORD;
 			
 			gen(node->left, true, rx);
-
+				
         }
         
         if(var != -1){
@@ -3654,8 +3769,7 @@ int gen_io_pointer(AST *node, bool is_assign, int rx){
 	 bool previous_word_attr = word_attr;
 	 int previous_pointer_read_width = pointer_read_width;
 	 bool previous_force_byte_index = force_byte_index;
-	 //bool isGlobalParam = false;
-	
+
 	AST *write_address_node = NULL;
 	
 	// O acesso indexado determina sua própria largura.
@@ -3750,11 +3864,12 @@ int gen_io_pointer(AST *node, bool is_assign, int rx){
 
         // Nesta primeira etapa, implementamos somente leitura.
         // A escrita será tratada separadamente em gen_io_write().
+        
         if(is_assign){
             set_error(ERR_IMCOMPATIBLE_TYPE);
             return 0;
         }
-
+		
         // Recupera o offset BYTE do parâmetro LOCAL.
         EMIT_CODE(" STD %d\r\n", scope_var->var[var].addr);
         EMIT_CODE(" ABP\r\n");
@@ -4123,7 +4238,7 @@ int gen_functions_call(AST *node, bool is_assign, int rx){
 		    }
 		
 		    int var = find_vars(arg->right->ident);
-		
+
 		    if(var == -1 ||
 		       scope_var->var[var].scope != LOCAL ||
 		       scope_var->var[var].is_array){
