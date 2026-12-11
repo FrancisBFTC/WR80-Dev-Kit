@@ -1,11 +1,16 @@
-byte func1(global word p){
-	return 1;
+include "..\..\..\Libraries\SYS8\WRX\iosys.w"
+
+word ler(global word p){
+	word q = *p;
+    return q;
 }
 
-word func2(local word p){
-	return 2;
-}
+//byte executar(){
+    word externo = 4096;
+	word resultado = ler(&externo);
 
-word func3(word p){
-	return 3;
-}
+    print("%wu\n", resultado);
+//    return 0;
+//}
+
+//executar();

@@ -296,6 +296,7 @@ Scope *global_scope = NULL;
 Scope *current_scope = NULL;
 Scope *scope_var = NULL;
 CTX ctx;
+ParamScopeMode current_param_mode = PARAM_SCOPE_AUTO;
 
 typedef struct {
     bool word_decl;
@@ -1065,8 +1066,12 @@ AST *parse_primary() {
 					    }
 					
 					    arg_size = param_size;
-					}else if(arg->type == NODE_STRING || arg->type == NODE_ADDRESS){
-						arg_size = TYPE_WORD;
+					}else if(arg->type == NODE_STRING){
+					    arg_size = TYPE_WORD;
+					}else if(arg->type == NODE_ADDRESS){
+					    arg_size = (i < func->param_count &&func->param_modes[i] == PARAM_SCOPE_LOCAL)
+					                ? TYPE_BYTE
+					                : TYPE_WORD;
 					}else if(
 							arg->type == NODE_POINTER || ((arg->type >= NODE_ADD && arg->type <= NODE_SHT_RIGHT) ||
 	                		arg->type == NODE_OR || arg->type == NODE_AND || arg->type == NODE_MOD ||
@@ -1972,7 +1977,8 @@ Stmt* parse_function() {
 			else
 			    return NULL;
 			
-			if(param_mode != PARAM_SCOPE_AUTO && ptype != TYPE_WORD){
+			if((param_mode == PARAM_SCOPE_GLOBAL && ptype != TYPE_WORD) ||
+			   (param_mode == PARAM_SCOPE_LOCAL  && ptype != TYPE_BYTE)){
 			    set_error(ERR_IMCOMPATIBLE_TYPE);
 			    return NULL;
 			}
@@ -3640,6 +3646,7 @@ int gen_io_pointer(AST *node, bool is_assign, int rx){
      bool isWord = false;
      bool isParam = false;
      bool isLocalAddr = false;
+     bool isLocalParam = false;
      bool word_prev = false;
      int offset = 0;
      int var = -1;
@@ -3647,6 +3654,8 @@ int gen_io_pointer(AST *node, bool is_assign, int rx){
 	 bool previous_word_attr = word_attr;
 	 int previous_pointer_read_width = pointer_read_width;
 	 bool previous_force_byte_index = force_byte_index;
+	 //bool isGlobalParam = false;
+	
 	AST *write_address_node = NULL;
 	
 	// O acesso indexado determina sua própria largura.
@@ -3678,6 +3687,9 @@ int gen_io_pointer(AST *node, bool is_assign, int rx){
         isGlobal = scope_var->var[var].scope == GLOBAL;
         isParam = scope_var->var[var].scope == PARAM;
         isWord = scope_var->var[var].type == TYPE_WORD;
+        isLocalParam = isParam && scope_var->var[var].param_mode == PARAM_SCOPE_LOCAL;
+        //isGlobalParam = isParam && scope_var->var[var].param_mode == PARAM_SCOPE_GLOBAL && isWord;
+                
         word_prev = word_decl;
 		word_decl = isWord;
         offset = (isParam) ? -scope_var->var[var].addr : scope_var->var[var].addr;
@@ -3721,7 +3733,8 @@ int gen_io_pointer(AST *node, bool is_assign, int rx){
             	}
             	isGlobal = scope_var->var[idx].scope == GLOBAL;
 	            isParam = scope_var->var[idx].scope == PARAM || scope_var->var[idx].scopeval == PARAM;
-	            isWord = scope_var->var[idx].type == TYPE_WORD;
+	            isWord = scope_var->var[idx].type == TYPE_WORD; 
+				//isGlobalParam = isParam && scope_var->var[idx].param_mode == PARAM_SCOPE_GLOBAL && isWord;
 	            isLocalAddr = isLocalAddr && !isGlobal;
 	            word_prev = word_decl;
 	            word_attr = word_decl;
@@ -3731,7 +3744,79 @@ int gen_io_pointer(AST *node, bool is_assign, int rx){
      }
    	
    	force_byte_index = previous_force_byte_index || force_word_array_byte_index;
-    
+        
+    // Acesso a variável local pertencente ao chamador.
+    if(isLocalParam && !isLocalAddr){
+
+        // Nesta primeira etapa, implementamos somente leitura.
+        // A escrita será tratada separadamente em gen_io_write().
+        if(is_assign){
+            set_error(ERR_IMCOMPATIBLE_TYPE);
+            return 0;
+        }
+
+        // Recupera o offset BYTE do parâmetro LOCAL.
+        EMIT_CODE(" STD %d\r\n", scope_var->var[var].addr);
+        EMIT_CODE(" ABP\r\n");
+
+        // Preserva o offset enquanto BP é temporariamente alterado.
+        EMIT_CODE(" LD R%d\r\n", rx + 1);
+
+        // Salva BP interno.
+        EMIT_CODE(" PUSHB\r\n");
+
+        // Recupera BP externo (byte alto).
+        EMIT_CODE(" STD 1\r\n");
+        EMIT_CODE(" ABP\r\n");
+        EMIT_CODE(" PUSHD\r\n");
+
+        // Recupera BP externo (byte baixo).
+        EMIT_CODE(" CDR\r\n");
+        EMIT_CODE(" ABP\r\n");
+        EMIT_CODE(" PUSHD\r\n");
+
+        // BP passa a apontar para o frame externo.
+        EMIT_CODE(" POPB\r\n");
+
+        // Recupera o offset da variável externa.
+        EMIT_CODE(" STL R%d\r\n", rx + 1);
+
+        if(pointer_read_width == 2){
+
+            // Lê WORD: byte alto na pilha e baixo em DR.
+            read_local_pointer_word(rx);
+
+            // Preserva o resultado enquanto restaura BP.
+            EMIT_CODE(" LD R%d\r\n", rx + 2);
+            EMIT_CODE(" POP R%d\r\n", rx + 3);
+            EMIT_CODE(" POPB\r\n");
+
+            EMIT_CODE(" STL R%d\r\n", rx + 2);
+
+            // Recoloca os bytes do resultado na pilha.
+            EMIT_CODE(" PUSH R%d\r\n", rx + 3);
+
+        }else{
+
+            // Lê BYTE.
+            read_local_pointer_byte();
+
+            // Preserva o resultado enquanto restaura BP.
+            EMIT_CODE(" LD R%d\r\n", rx + 2);
+            EMIT_CODE(" POPB\r\n");
+            EMIT_CODE(" STL R%d\r\n", rx + 2);
+        }
+
+        // Restaura o contexto do gerador.
+        word_decl = previous_word_decl;
+        word_attr = (pointer_read_width == 2);
+        force_byte_index = previous_force_byte_index;
+        pointer_read_width = previous_pointer_read_width;
+
+        return 1;
+    }
+
+
    	if(!isLocalAddr){
    		//ExprWidth previous_expression_width = expression_width;
 		expression_width = WIDTH_WORD;
@@ -3771,14 +3856,17 @@ int gen_io_pointer(AST *node, bool is_assign, int rx){
         //printf("var: %s\ncall_context: %d\n", scope_var->var[var].name, indirect_call_context);
          						
      }else if(isParam){
-    	if(isLocalAddr){
-     		(pointer_read_width == 2)	? read_param_pointer_word(rx)
-     									: read_param_pointer_byte();
-			isLocalAddr = false;	
-		}else{
-			read_param_pointer_byte();	
-		}	
-	 }else{
+	    if(isLocalAddr){
+	
+	        (pointer_read_width == 2) ? read_param_pointer_word(rx)
+	                                  : read_param_pointer_byte();
+	
+	        isLocalAddr = false;
+	
+	    }else{
+	        read_param_pointer_byte();
+	    }
+	}else{
 		if(isLocalAddr){
 			// PROVISORY
 			if(!is_assign){
@@ -3837,8 +3925,19 @@ int gen_io_address(AST *node, bool is_assign, int rx){
 			read_address_ident(node->right);
 		}else{
 			word_decl = false;
-			if(scope_var->var[var].is_array && (node == write_address_context || scope_var->var[var].type == TYPE_BYTE))
-        		offset++;
+			//if(scope_var->var[var].is_array && (node == write_address_context || scope_var->var[var].type == TYPE_BYTE))
+        	//if(scope_var->var[var].type == TYPE_BYTE || (scope_var->var[var].is_array && node == write_address_context))
+			if(
+			    (scope_var->var[var].is_array &&
+			     (node == write_address_context ||
+			      scope_var->var[var].type == TYPE_BYTE))
+			    ||
+			    (!scope_var->var[var].is_array &&
+			     scope_var->var[var].scope == LOCAL &&
+			     scope_var->var[var].type == TYPE_BYTE)
+			)
+				offset++;
+			
 			read_local_address(offset); // +1
 		}
 	}else{
@@ -3983,21 +4082,56 @@ int gen_functions_call(AST *node, bool is_assign, int rx){
 			
 	// push argumentos (ordem inversa)
 	for (int i = node->arg_count - 1; i >= 0; i--) {
-		
-		/*
-		is_param = true;
-		gen(node->args[i], is_assign, rx);
-		EMIT_CODE(" PUSHD\r\n");
-		*/
-		
 		// CHANGE
 		
 		ExprWidth old_width = expression_width;
 	    bool old_word_decl = word_decl;
 	    int old_pointer_width = pointer_read_width;
 		
+		ParamScopeMode param_mode = PARAM_SCOPE_AUTO;
+
+		if(function_idx >= 0 && i < functab[function_idx].param_count)
+		    param_mode = functab[function_idx].param_modes[i];
+		    
 		// bool arg_less_param = (function_idx >= 0) ? i < functab[function_idx].param_count : false;
+		if(param_mode == PARAM_SCOPE_GLOBAL){
+		    AST *arg = node->args[i];
 		
+		    if(arg->type != NODE_ADDRESS || !arg->right || arg->right->type != NODE_IDENT 
+				|| !arg->right->ident){
+		        set_error(ERR_IMCOMPATIBLE_TYPE);
+		        return 0;
+		    }
+		
+		    int var = find_vars(arg->right->ident);
+		
+		    if(var == -1 || scope_var->var[var].scope != GLOBAL || scope_var->var[var].is_array){	
+		        set_error(ERR_IMCOMPATIBLE_TYPE);
+		        return 0;
+		    }
+		}
+		
+		if(param_mode == PARAM_SCOPE_LOCAL){
+		    AST *arg = node->args[i];
+		
+		    if(arg->type != NODE_ADDRESS ||
+		       !arg->right ||
+		       arg->right->type != NODE_IDENT ||
+		       !arg->right->ident){
+		        set_error(ERR_IMCOMPATIBLE_TYPE);
+		        return 0;
+		    }
+		
+		    int var = find_vars(arg->right->ident);
+		
+		    if(var == -1 ||
+		       scope_var->var[var].scope != LOCAL ||
+		       scope_var->var[var].is_array){
+		        set_error(ERR_IMCOMPATIBLE_TYPE);
+		        return 0;
+		    }
+		}
+
 		// era arg_less_param na condicional
 	    if (node->arg_types) {
 	
@@ -4013,12 +4147,23 @@ int gen_functions_call(AST *node, bool is_assign, int rx){
 	            (ptype == TYPE_WORD) ? 2 : 1;
 	    }
 	
+		/*
 	    is_param = true;
-
 	    int ok = gen(node->args[i], is_assign, rx);
-	
 	    is_param = false;
-	
+		*/
+		
+		ParamScopeMode old_param_mode = current_param_mode;
+
+		current_param_mode = param_mode;
+		
+		is_param = true;
+		
+		int ok = gen(node->args[i], is_assign, rx);
+		
+		is_param = false;
+		current_param_mode = old_param_mode;
+
 	    if (!ok) {
 	        expression_width = old_width;
 	        word_decl = old_word_decl;
@@ -6027,9 +6172,22 @@ void wrx_parser(Stmt **head){
     current_scope->childs = 0;
 }
 
-
+/*
 int wrx_builder(Stmt* parsing){
 	return gen_stmt(parsing);
+}
+*/
+int wrx_builder(Stmt* parsing){
+    int result = gen_stmt(parsing);
+
+    if(!result){
+        if(error_code != ERR_NONE)
+            get_error();
+
+        return 0;
+    }
+
+    return 1;
 }
 
 void append_buffer(char **dest, const char *src)
