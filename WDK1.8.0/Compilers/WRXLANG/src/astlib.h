@@ -352,6 +352,7 @@ int gen(AST*, bool, int);
 int gen_stmt(Stmt*);
 int gen_incdec_ident(AST*, bool, int);
 int gen_incdec_pointer(AST*, bool, int);
+int get_param_pointee_type(const char*);
 
 // Protótipos
 ExprWidth infer_node_width(AST *node);
@@ -421,6 +422,8 @@ typedef struct {
     int param_count;
     VarType param_types[MAX_PARAMS]; // CHANGE
     ParamScopeMode param_modes[MAX_PARAMS];
+    
+    VarType pointee_types[MAX_PARAMS];
 } Function;
 
 #define MAX_FUNCTIONS 64
@@ -498,6 +501,7 @@ bool add_function(const char *name, VarType type, int param_count, const VarType
     for (int i = 0; i < param_count; i++){
 	    func->param_types[i] = param_types[i];
 	    func->param_modes[i] = param_modes[i];
+	    func->pointee_types[i] = 0;
 	}
 
     funccount++;
@@ -1069,10 +1073,29 @@ AST *parse_primary() {
 					}else if(arg->type == NODE_STRING){
 					    arg_size = TYPE_WORD;
 					}else if(arg->type == NODE_ADDRESS){
-					    arg_size = (i < func->param_count &&func->param_modes[i] == PARAM_SCOPE_LOCAL)
-					                ? TYPE_BYTE
-					                : TYPE_WORD;
-					}else if(
+					
+						    arg_size = (i < func->param_count &&
+						                func->param_modes[i] == PARAM_SCOPE_LOCAL)
+						                    ? TYPE_BYTE
+						                    : TYPE_WORD;
+						
+						    // Infere o tipo do conteúdo apontado.
+						    if(i < func->param_count &&
+						       (func->param_modes[i] == PARAM_SCOPE_GLOBAL ||
+						        func->param_modes[i] == PARAM_SCOPE_LOCAL) &&
+						       func->pointee_types[i] == 0 &&
+						       arg->right &&
+						       arg->right->type == NODE_IDENT &&
+						       arg->right->ident){
+						
+						        int pointee_var = find_vars(arg->right->ident);
+						
+						        if(pointee_var != -1){
+						            func->pointee_types[i] =
+						                scope_var->var[pointee_var].type;
+						        }
+						    }
+						}else if(
 							arg->type == NODE_POINTER || ((arg->type >= NODE_ADD && arg->type <= NODE_SHT_RIGHT) ||
 	                		arg->type == NODE_OR || arg->type == NODE_AND || arg->type == NODE_MOD ||
 							arg->type == NODE_NOT || arg->type == NODE_NEG)
@@ -3488,8 +3511,21 @@ int gen_io_write(AST *node, bool is_assign, int rx){
 	
 	// Elemento de vetor.
 	else if(node->left->type == NODE_POINTER){
+
+	    if(node->left->value == TYPE_WORD)
+	        target_word = true;
 	
-	    target_word = node->left->value == TYPE_WORD;
+	    else if(node->left->value == TYPE_BYTE)
+	        target_word = false;
+	
+	    else if(node->left->right &&
+	            node->left->right->type == NODE_IDENT){
+	
+	        target_word =
+	            get_param_pointee_type(
+	                node->left->right->ident
+	            ) == TYPE_WORD;
+	    }
 	}
 
 	ExprWidth previous_expression_width = expression_width;
@@ -4368,6 +4404,35 @@ void gen_stack_regularization(){
 		EMIT_CODE(" STD %d\r\n SSP\r\n", -alloc_size);	
 }
 
+int get_param_pointee_type(const char *param_name){
+
+    if(!function || !param_name)
+        return 0;
+
+    int func_idx = find_function(function);
+
+    if(func_idx == -1)
+        return 0;
+
+    int var = find_vars(param_name);
+
+    if(var == -1 ||
+       scope_var->var[var].scope != PARAM)
+        return 0;
+
+    int offset = 4;
+
+    for(int i = 0; i < functab[func_idx].param_count; i++){
+
+        if(offset == scope_var->var[var].addr)
+            return functab[func_idx].pointee_types[i];
+
+        offset += functab[func_idx].param_types[i];
+    }
+
+    return 0;
+}
+
 ExprWidth infer_node_width(AST *node){
 
     if(!node)
@@ -4418,7 +4483,22 @@ ExprWidth infer_node_width(AST *node){
 		
 		    if(node->value == TYPE_WORD)
 		        return WIDTH_WORD;
+			
+			// Tipo propagado pelo parâmetro.
+		    if(node->right &&
+		       node->right->type == NODE_IDENT &&
+		       node->right->ident){
 		
+		        int pointee_type =
+		            get_param_pointee_type(node->right->ident);
+		
+		        if(pointee_type == TYPE_WORD)
+		            return WIDTH_WORD;
+		
+		        if(pointee_type == TYPE_BYTE)
+		            return WIDTH_BYTE;
+		    }
+    
 		    // Ponteiros convencionais continuam utilizando
 		    // o contexto de leitura existente.
 		    return pointer_read_width == 2
@@ -4877,6 +4957,7 @@ int gen_incdec_ident(AST *node, bool is_assign, int rx){
 typedef struct {
     bool isGlobal;
     bool isParam;
+    bool isGlobalParam; // NOVO
     bool isLocalAddr;
     int offset;
 } PointerTargetInfo;
@@ -4902,7 +4983,10 @@ int resolve_pointer_target(AST *target, PointerTargetInfo *info){
         info->isGlobal = scope_var->var[var].scope == GLOBAL;
         info->isParam = scope_var->var[var].scope == PARAM ||
                         scope_var->var[var].scopeval == PARAM;
-
+		
+		info->isGlobalParam = 	info->isParam &&
+    							scope_var->var[var].param_mode == PARAM_SCOPE_GLOBAL;
+    
         info->offset = info->isParam
             ? -scope_var->var[var].addr
             : scope_var->var[var].addr;
@@ -4952,9 +5036,12 @@ int resolve_pointer_target(AST *target, PointerTargetInfo *info){
 
     info->isParam = scope_var->var[var].scope == PARAM ||
                     scope_var->var[var].scopeval == PARAM;
-
+	
     info->isLocalAddr = info->isLocalAddr && !info->isGlobal;
 
+	info->isGlobalParam = 	info->isParam &&
+    						scope_var->var[var].param_mode == PARAM_SCOPE_GLOBAL;
+    							
     info->offset = info->isParam
         ? -scope_var->var[var].addr
         : scope_var->var[var].addr;
@@ -4980,22 +5067,34 @@ int gen_incdec_pointer(AST *node, bool is_assign, int rx){
 	    return 0;
 	}
 	
+	bool isGlobalTarget = info.isGlobal || info.isGlobalParam;
+	
 	bool isLocalVector =
-	    !info.isGlobal &&
+	    !isGlobalTarget &&
 	    !info.isParam &&
 	    info.isLocalAddr;
 	
-	if(info.isParam || (!info.isGlobal && !isLocalVector)){
+	if((info.isParam && !info.isGlobalParam) ||
+	   (!isGlobalTarget && !isLocalVector)){
 	    set_error(ERR_UNEXPECTED_TOKEN);
 	    return 0;
 	}
 
-    bool isWord = target->value == TYPE_WORD;
+    int pointee_type = 0;
 
-    if(target->value != TYPE_BYTE && target->value != TYPE_WORD){
-        set_error(ERR_UNEXPECTED_TOKEN);
-        return 0;
-    }
+	if(target->value != TYPE_BYTE &&
+	   target->value != TYPE_WORD &&
+	   target->right &&
+	   target->right->type == NODE_IDENT){
+	
+	    pointee_type =
+	        get_param_pointee_type(target->right->ident);
+	}
+	
+	bool isWord =
+	    target->value == TYPE_WORD ||
+	    (target->value != TYPE_BYTE &&
+	     pointee_type == TYPE_WORD);
 
     bool isPostfix = node->value == 0;
     bool isIncrement = node->type == NODE_INC;
