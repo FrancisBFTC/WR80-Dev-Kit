@@ -1,12 +1,13 @@
 include "..\..\..\Libraries\SYS8\WRX\iosys.w"
 
-byte escrever(local byte p){
-	(*p)++;
+word incrementar(local byte p){
+    (*p)++;
 }
 
 if(1){
-	byte var = 0xFF;
-	print("PRE: %u\n", var);
-	escrever(&var);
-	print("POS: %u\n", var);
+	word numero = 0xFF;
+
+	incrementar(&numero);
+
+	print("RESULTADO: %wu\n", numero);
 }
