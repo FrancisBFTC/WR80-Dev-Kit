@@ -1081,7 +1081,8 @@ AST *parse_primary() {
 						
 						    // Infere o tipo do conteúdo apontado.
 						    if(i < func->param_count &&
-						       (func->param_modes[i] == PARAM_SCOPE_GLOBAL ||
+						       (func->param_modes[i] == PARAM_SCOPE_AUTO ||
+							   	func->param_modes[i] == PARAM_SCOPE_GLOBAL ||
 						        func->param_modes[i] == PARAM_SCOPE_LOCAL) &&
 						       func->pointee_types[i] == 0 &&
 						       arg->right &&
@@ -3413,19 +3414,15 @@ void read_local_pointer_byte(){
 	EMIT_CODE(" SBP\r\n");
 }
 
-/*
-void read_local_pointer_word(int rx){
-	EMIT_CODE(" LD R%d\r\n", ++rx);
-	rx_idc_config(rx);
-	EMIT_CODE(" INCR\r\n");
-	EMIT_CODE(" SBP\r\n");
-	EMIT_CODE(" PUSHD\r\n");
-	EMIT_CODE(" DECR\r\n");
-	EMIT_CODE(" STL R%d\r\n", rx--);
-	EMIT_CODE(" SBP\r\n");
-}
-*/
+void read_local_auto_address(int offset){
 
+    // Bit 15 = 1: identifica endereço local.
+    EMIT_CODE(" STD 0x80\r\n");
+    EMIT_CODE(" PUSHD\r\n");
+
+    // Byte baixo: offset da variável local.
+    read_local_address(offset);
+}
 
 void read_local_pointer_word(int rx){
     EMIT_CODE(" LD R%d\r\n", ++rx);
@@ -4089,7 +4086,11 @@ int gen_io_address(AST *node, bool is_assign, int rx){
 			)
 				offset++;
 			
-			read_local_address(offset); // +1
+			//read_local_address(offset);
+			if(current_param_mode == PARAM_SCOPE_AUTO)
+			    read_local_auto_address(offset);
+			else
+			    read_local_address(offset);
 		}
 	}else{
 		gen(node->right, is_assign, rx);
@@ -4278,6 +4279,31 @@ int gen_functions_call(AST *node, bool is_assign, int rx){
 		    if(var == -1 ||
 		       scope_var->var[var].scope != LOCAL ||
 		       scope_var->var[var].is_array){
+		        set_error(ERR_IMCOMPATIBLE_TYPE);
+		        return 0;
+		    }
+		}
+
+		if(param_mode == PARAM_SCOPE_AUTO){
+
+		    AST *arg = node->args[i];
+		
+		    if(arg->type != NODE_ADDRESS ||
+		       !arg->right ||
+		       arg->right->type != NODE_IDENT ||
+		       !arg->right->ident){
+		
+		        set_error(ERR_IMCOMPATIBLE_TYPE);
+		        return 0;
+		    }
+		
+		    int var = find_vars(arg->right->ident);
+		
+		    if(var == -1 ||
+		       (scope_var->var[var].scope != GLOBAL &&
+		        scope_var->var[var].scope != LOCAL) ||
+		       scope_var->var[var].is_array){
+		
 		        set_error(ERR_IMCOMPATIBLE_TYPE);
 		        return 0;
 		    }
