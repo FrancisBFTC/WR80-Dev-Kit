@@ -12,5 +12,5 @@ if(compare(&string, "Oi pessoa") == 0)
 	print("E igual\n");
 else
 	print("E diferente\n");
-	
+
 print("Tamanho: %u\n", length(&string));

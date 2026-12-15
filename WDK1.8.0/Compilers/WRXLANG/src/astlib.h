@@ -1081,8 +1081,7 @@ AST *parse_primary() {
 						
 						    // Infere o tipo do conteúdo apontado.
 						    if(i < func->param_count &&
-						       (func->param_modes[i] == PARAM_SCOPE_AUTO ||
-							   	func->param_modes[i] == PARAM_SCOPE_GLOBAL ||
+						       (func->param_modes[i] == PARAM_SCOPE_GLOBAL ||
 						        func->param_modes[i] == PARAM_SCOPE_LOCAL) &&
 						       func->pointee_types[i] == 0 &&
 						       arg->right &&
@@ -3414,15 +3413,19 @@ void read_local_pointer_byte(){
 	EMIT_CODE(" SBP\r\n");
 }
 
-void read_local_auto_address(int offset){
-
-    // Bit 15 = 1: identifica endereço local.
-    EMIT_CODE(" STD 0x80\r\n");
-    EMIT_CODE(" PUSHD\r\n");
-
-    // Byte baixo: offset da variável local.
-    read_local_address(offset);
+/*
+void read_local_pointer_word(int rx){
+	EMIT_CODE(" LD R%d\r\n", ++rx);
+	rx_idc_config(rx);
+	EMIT_CODE(" INCR\r\n");
+	EMIT_CODE(" SBP\r\n");
+	EMIT_CODE(" PUSHD\r\n");
+	EMIT_CODE(" DECR\r\n");
+	EMIT_CODE(" STL R%d\r\n", rx--);
+	EMIT_CODE(" SBP\r\n");
 }
+*/
+
 
 void read_local_pointer_word(int rx){
     EMIT_CODE(" LD R%d\r\n", ++rx);
@@ -3437,110 +3440,22 @@ void read_local_pointer_word(int rx){
 }
 
 
-int read_local_caller_pointer(int param_offset, int width, int rx){
-
-    // Recupera o offset BYTE armazenado no parâmetro LOCAL.
-    EMIT_CODE(" STD %d\r\n", param_offset);
-    EMIT_CODE(" ABP\r\n");
-
-    // Preserva o offset enquanto BP é temporariamente alterado.
-    EMIT_CODE(" LD R%d\r\n", rx + 1);
-
-    // Salva BP interno.
-    EMIT_CODE(" PUSHB\r\n");
-
-    // Recupera BP externo (byte alto).
-    EMIT_CODE(" STD 1\r\n");
-    EMIT_CODE(" ABP\r\n");
-    EMIT_CODE(" PUSHD\r\n");
-
-    // Recupera BP externo (byte baixo).
-    EMIT_CODE(" CDR\r\n");
-    EMIT_CODE(" ABP\r\n");
-    EMIT_CODE(" PUSHD\r\n");
-
-    // BP passa a apontar para o frame externo.
-    EMIT_CODE(" POPB\r\n");
-
-    // Recupera o offset da variável externa.
-    EMIT_CODE(" STL R%d\r\n", rx + 1);
-
-    if(width == 2){
-
-        // Lê WORD: byte alto na pilha e baixo em DR.
-        read_local_pointer_word(rx);
-
-        // Preserva o resultado enquanto restaura BP.
-        EMIT_CODE(" LD R%d\r\n", rx + 2);
-        EMIT_CODE(" POP R%d\r\n", rx + 3);
-        EMIT_CODE(" POPB\r\n");
-
-        EMIT_CODE(" STL R%d\r\n", rx + 2);
-
-        // Recoloca os bytes do resultado na pilha.
-        EMIT_CODE(" PUSH R%d\r\n", rx + 3);
-
-    }else{
-
-        // Lê BYTE.
-        read_local_pointer_byte();
-
-        // Preserva o resultado enquanto restaura BP.
-        EMIT_CODE(" LD R%d\r\n", rx + 2);
-        EMIT_CODE(" POPB\r\n");
-        EMIT_CODE(" STL R%d\r\n", rx + 2);
-    }
-
-    return 1;
-}
-
-
-void read_global_pointer(int width){
-    write_address_opt();
-
-    if(width == 2)
-        read_global_word();
-    else
-        read_global_byte();
-}
-
-
-void read_local_pointer(int width, int rx){
-    if(width == 2)
-        read_local_pointer_word(rx);
-    else
-        read_local_pointer_byte();
-}
-
-
-void write_global_pointer(bool isWord){
-    write_address();
-
-    if(isWord)
-        write_global_word();
-    else
-        write_global_byte();
-}
-
-
-int write_local_pointer(int param_offset, bool isWord, int rx, bool isCallerParam){
-
-    if(isCallerParam)
-        return write_local_param_pointer(param_offset, isWord, rx);
-
-    if(isWord)
-        write_local_word_assign();
-    else
-        write_local_byte_assign();
-
-    return 1;
-}
-
-
-
 void read_param_pointer_byte(){
 	EMIT_CODE(" ABP\r\n");
 }
+
+/*
+void read_param_pointer_word(int rx){
+	EMIT_CODE(" LD R%d\r\n", ++rx);
+	rx_idc_config(rx);
+	EMIT_CODE(" INCR\r\n");
+	EMIT_CODE(" ABP\r\n");
+	EMIT_CODE(" PUSHD\r\n");
+	EMIT_CODE(" DECR\r\n");
+	EMIT_CODE(" STL R%d\r\n", rx--);
+	EMIT_CODE(" ABP\r\n");
+}
+*/
 
 
 void read_param_pointer_word(int rx){
@@ -3718,7 +3633,11 @@ int gen_io_write(AST *node, bool is_assign, int rx){
 			   node->left->right &&
 			   node->left->right->type == NODE_IDENT){
 			
-			    int ok = write_local_pointer(scope_var->var[pointer_var].addr, target_word, rx, true);
+			    int ok = write_local_param_pointer(
+			        scope_var->var[pointer_var].addr,
+			        target_word,
+			        rx
+			    );
 			
 			    pointer_read_width = previous_pointer_read_width;
 			    expression_width = previous_expression_width;
@@ -3775,12 +3694,12 @@ int gen_io_write(AST *node, bool is_assign, int rx){
             		// && word_attr removido da condição
                   // Identificador de Parâmetro de Função
                  (isWord)		? write_param_word(offset)
-                             	: write_param_byte(offset);
+                             				: write_param_byte(offset);
             }else{
             	// && word_attr removido da condição
                  // Identificador de Variável Local Interna
                  (isWord)		? write_local_word(offset + 1) // +1 for PUSH
-                             	: write_local_byte(offset + 1);      
+                             				: write_local_byte(offset + 1);      
             }    
         }else{
         	// Se não for identificador (Pode ser expressão, número, etc)
@@ -3788,12 +3707,15 @@ int gen_io_write(AST *node, bool is_assign, int rx){
 			save_lresult();
 			//if(isGlobal || is_pointer){
 			if(isGlobal || (is_pointer && (!isLocalAddr || isParam))){ // PROVISORY
-            	write_global_pointer(isWord && (word_attr || target_word));
+            	write_address();
+				(isWord && (word_attr || target_word))		? write_global_word()
+                             				: write_global_byte();
             }else if(isParam)
-				(isWord && (word_attr || target_word))	? write_param_word_assign()
-							 							: write_param_byte_assign();
+				(isWord && (word_attr || target_word))		? write_param_word_assign()
+							 				: write_param_byte_assign();
 			else{
-            	write_local_pointer(0, isWord && (word_attr || target_word), rx, false);
+            	(isWord && (word_attr || target_word))		? write_local_word_assign()
+            				 				: write_local_byte_assign();
             }
         }
 	}
@@ -3985,9 +3907,56 @@ int gen_io_pointer(AST *node, bool is_assign, int rx){
         }
 		
         // Recupera o offset BYTE do parâmetro LOCAL.
-	    if(!read_local_caller_pointer(scope_var->var[var].addr, pointer_read_width, rx)){
-	        return 0;
-	    }
+        EMIT_CODE(" STD %d\r\n", scope_var->var[var].addr);
+        EMIT_CODE(" ABP\r\n");
+
+        // Preserva o offset enquanto BP é temporariamente alterado.
+        EMIT_CODE(" LD R%d\r\n", rx + 1);
+
+        // Salva BP interno.
+        EMIT_CODE(" PUSHB\r\n");
+
+        // Recupera BP externo (byte alto).
+        EMIT_CODE(" STD 1\r\n");
+        EMIT_CODE(" ABP\r\n");
+        EMIT_CODE(" PUSHD\r\n");
+
+        // Recupera BP externo (byte baixo).
+        EMIT_CODE(" CDR\r\n");
+        EMIT_CODE(" ABP\r\n");
+        EMIT_CODE(" PUSHD\r\n");
+
+        // BP passa a apontar para o frame externo.
+        EMIT_CODE(" POPB\r\n");
+
+        // Recupera o offset da variável externa.
+        EMIT_CODE(" STL R%d\r\n", rx + 1);
+
+        if(pointer_read_width == 2){
+
+            // Lê WORD: byte alto na pilha e baixo em DR.
+            read_local_pointer_word(rx);
+
+            // Preserva o resultado enquanto restaura BP.
+            EMIT_CODE(" LD R%d\r\n", rx + 2);
+            EMIT_CODE(" POP R%d\r\n", rx + 3);
+            EMIT_CODE(" POPB\r\n");
+
+            EMIT_CODE(" STL R%d\r\n", rx + 2);
+
+            // Recoloca os bytes do resultado na pilha.
+            EMIT_CODE(" PUSH R%d\r\n", rx + 3);
+
+        }else{
+
+            // Lê BYTE.
+            read_local_pointer_byte();
+
+            // Preserva o resultado enquanto restaura BP.
+            EMIT_CODE(" LD R%d\r\n", rx + 2);
+            EMIT_CODE(" POPB\r\n");
+            EMIT_CODE(" STL R%d\r\n", rx + 2);
+        }
 
         // Restaura o contexto do gerador.
         word_decl = previous_word_decl;
@@ -4026,10 +3995,18 @@ int gen_io_pointer(AST *node, bool is_assign, int rx){
 	
 	force_byte_index = previous_force_byte_index;
 	
-   	if((isGlobal || isWord) && !isLocalAddr){
-	    if(!is_assign)
-	        read_global_pointer(pointer_read_width);
-	}else if(isParam){
+   	 if((isGlobal || isWord) && !isLocalAddr){
+   	 	//save_lresult();
+         
+         if(!is_assign){
+         	write_address_opt();
+         	(pointer_read_width == 2) 			? read_global_word()
+         										: read_global_byte();	
+		 }
+         										
+        //printf("var: %s\ncall_context: %d\n", scope_var->var[var].name, indirect_call_context);
+         						
+     }else if(isParam){
 	    if(isLocalAddr){
 	
 	        (pointer_read_width == 2) ? read_param_pointer_word(rx)
@@ -4042,8 +4019,11 @@ int gen_io_pointer(AST *node, bool is_assign, int rx){
 	    }
 	}else{
 		if(isLocalAddr){
-			if(!is_assign)
-        		read_local_pointer(pointer_read_width, rx);
+			// PROVISORY
+			if(!is_assign){
+				(pointer_read_width == 2)	? read_local_pointer_word(rx)
+     									: read_local_pointer_byte();	
+			}
 			isLocalAddr = false;
 		}else{
 			read_local_pointer_byte();	
@@ -4109,11 +4089,7 @@ int gen_io_address(AST *node, bool is_assign, int rx){
 			)
 				offset++;
 			
-			//read_local_address(offset);
-			if(current_param_mode == PARAM_SCOPE_AUTO)
-			    read_local_auto_address(offset);
-			else
-			    read_local_address(offset);
+			read_local_address(offset); // +1
 		}
 	}else{
 		gen(node->right, is_assign, rx);
@@ -4302,31 +4278,6 @@ int gen_functions_call(AST *node, bool is_assign, int rx){
 		    if(var == -1 ||
 		       scope_var->var[var].scope != LOCAL ||
 		       scope_var->var[var].is_array){
-		        set_error(ERR_IMCOMPATIBLE_TYPE);
-		        return 0;
-		    }
-		}
-
-		if(param_mode == PARAM_SCOPE_AUTO){
-
-		    AST *arg = node->args[i];
-		
-		    if(arg->type != NODE_ADDRESS ||
-		       !arg->right ||
-		       arg->right->type != NODE_IDENT ||
-		       !arg->right->ident){
-		
-		        set_error(ERR_IMCOMPATIBLE_TYPE);
-		        return 0;
-		    }
-		
-		    int var = find_vars(arg->right->ident);
-		
-		    if(var == -1 ||
-		       (scope_var->var[var].scope != GLOBAL &&
-		        scope_var->var[var].scope != LOCAL) ||
-		       scope_var->var[var].is_array){
-		
 		        set_error(ERR_IMCOMPATIBLE_TYPE);
 		        return 0;
 		    }
@@ -5098,458 +5049,7 @@ int resolve_pointer_target(AST *target, PointerTargetInfo *info){
     return 1;
 }
 
-int gen_incdec_local_param_byte(AST *target, bool isPostfix, bool isIncrement, int rx){
-    GenContext previous_context = save_gen_context();
 
-    int var = find_vars(target->right->ident);
-
-    if(var == -1){
-        set_error(ERR_UNEXPECTED_TOKEN);
-        return 0;
-    }
-
-    pointer_read_width = 1;
-    expression_width = WIDTH_BYTE;
-    word_decl = false;
-    word_attr = false;
-
-    // Lê o valor apontado pelo parâmetro local.
-    if(!gen_io_pointer(target, false, rx)){
-        restore_gen_context(previous_context);
-        return 0;
-    }
-
-    // Preserva o valor original no pós-fixo.
-    if(isPostfix)
-        EMIT_CODE(" PUSHD\r\n");
-
-    // Configura o IDC para operar sobre DR.
-    EMIT_CODE(" PUSHD\r\n");
-    EMIT_CODE(" STD 0x80\r\n");
-    EMIT_CODE(" IDC\r\n");
-    EMIT_CODE(" POPD\r\n");
-
-    if(isIncrement)
-        EMIT_CODE(" INCR\r\n");
-    else
-        EMIT_CODE(" DECR\r\n");
-
-    // Preserva o novo valor durante a gravação.
-    EMIT_CODE(" PUSHD\r\n");
-
-    if(!write_local_param_pointer(scope_var->var[var].addr, false, rx)){
-        restore_gen_context(previous_context);
-        return 0;
-    }
-
-    // Recupera o novo valor.
-    EMIT_CODE(" POPD\r\n");
-
-    // Pós-fixo: recupera o valor original.
-    if(isPostfix)
-        EMIT_CODE(" POPD\r\n");
-
-    restore_gen_context(previous_context);
-    return 1;
-}
-
-
-int gen_incdec_local_param_word(AST *target, bool isPostfix, bool isIncrement, int rx){
-    GenContext previous_context = save_gen_context();
-
-    int var = find_vars(target->right->ident);
-
-    if(var == -1){
-        set_error(ERR_UNEXPECTED_TOKEN);
-        restore_gen_context(previous_context);
-        return 0;
-    }
-
-    pointer_read_width = 2;
-    expression_width = WIDTH_WORD;
-    word_decl = true;
-    word_attr = true;
-
-    // Mantém a mesma convenção de registradores
-    // utilizada por write_local_param_pointer().
-    int offset_rx = rx + 1;
-
-    if(offset_rx == 2)
-        offset_rx++;
-
-    int high_rx = offset_rx + 1;
-
-    if(high_rx == 2)
-        high_rx++;
-
-    if(high_rx > 7){
-        set_error(ERR_UNEXPECTED_TOKEN);
-        restore_gen_context(previous_context);
-        return 0;
-    }
-
-    // Lê o WORD: alto na pilha e baixo em DR.
-    if(!gen_io_pointer(target, false, rx)){
-        restore_gen_context(previous_context);
-        return 0;
-    }
-
-    EMIT_CODE(" LD R2\r\n");
-    EMIT_CODE(" POP R%d\r\n", high_rx);
-
-    // Preserva o WORD original no pós-fixo.
-    if(isPostfix){
-        EMIT_CODE(" STL R%d\r\n", high_rx);
-        EMIT_CODE(" PUSHD\r\n");
-
-        EMIT_CODE(" STL R2\r\n");
-        EMIT_CODE(" PUSHD\r\n");
-    }
-
-    // Configura o IDC para operar sobre os dois bytes.
-    int idc = (1 << 6) | (high_rx << 3) | 2;
-
-    EMIT_CODE(" STD 0x%02X\r\n", idc);
-    EMIT_CODE(" IDC\r\n");
-
-    if(isIncrement)
-        EMIT_CODE(" INCR\r\n");
-    else
-        EMIT_CODE(" DECR\r\n");
-
-    // Prepara o novo WORD para write_local_param_pointer().
-    EMIT_CODE(" STL R2\r\n");
-    EMIT_CODE(" PUSHD\r\n");
-
-    EMIT_CODE(" STL R%d\r\n", high_rx);
-    EMIT_CODE(" PUSHD\r\n");
-
-    EMIT_CODE(" STL R2\r\n");
-
-    if(!write_local_param_pointer(scope_var->var[var].addr, true, rx)){
-        restore_gen_context(previous_context);
-        return 0;
-    }
-
-    // Recupera o byte baixo do novo WORD.
-    EMIT_CODE(" POPD\r\n");
-
-    if(isPostfix){
-        // Descarta o baixo novo e recupera o valor original.
-        EMIT_CODE(" POP R2\r\n");
-        EMIT_CODE(" POP R%d\r\n", high_rx);
-    }
-
-    // Resultado: byte alto na pilha e baixo em DR.
-    EMIT_CODE(" STL R%d\r\n", high_rx);
-    EMIT_CODE(" PUSHD\r\n");
-
-    EMIT_CODE(" STL R2\r\n");
-
-    restore_gen_context(previous_context);
-    return 1;
-}
-
-int gen_incdec_local_vector_byte(int address_rx, int rx, bool isPostfix, bool isIncrement){
-        bool preserve_r2 = rx > 2;
-
-        // O endereço já está preservado em address_rx.
-        // Lê o elemento local.
-        EMIT_CODE(" SBP\r\n");
-
-        // Pós-fixo: preserva o valor original.
-        if(isPostfix)
-            EMIT_CODE(" PUSHD\r\n");
-
-        // Preserva R2 quando ele pertence ao contexto externo.
-        if(preserve_r2)
-            EMIT_CODE(" PUSH R2\r\n");
-
-        // Preserva o valor original durante a configuração do IDC.
-    	EMIT_CODE(" PUSHD\r\n");
-
-    	// Configura IDC para operar diretamente sobre DR.
-    	EMIT_CODE(" STD 0x80\r\n");
-    	EMIT_CODE(" IDC\r\n");
-
-    	// Recupera o valor original.
-    	EMIT_CODE(" POPD\r\n");
-
-    	// Executa o incremento ou decremento.
-    	if(isIncrement)
-    	    EMIT_CODE(" INCR\r\n");
-    	else
-    	    EMIT_CODE(" DECR\r\n");
-
-    	// Preserva o novo valor durante a gravação.
-    	EMIT_CODE(" PUSHD\r\n");
-
-    	// R2 recebe o novo valor.
-    	EMIT_CODE(" LD R2\r\n");
-
-        // Recupera o endereço original.
-        EMIT_CODE(" STL R%d\r\n", address_rx);
-
-        // Grava o novo valor no elemento local.
-        EMIT_CODE(" SBW\r\n");
-
-        // Recupera o novo valor.
-        EMIT_CODE(" POPD\r\n");
-
-        if(preserve_r2)
-            EMIT_CODE(" POP R2\r\n");
-
-        // Pós-fixo retorna o valor anterior.
-        if(isPostfix)
-            EMIT_CODE(" POPD\r\n");
-    return 1;
-}
-
-int gen_incdec_global_pointer_byte(bool isPostfix, bool isIncrement){
-    // Lê o elemento usando o endereço já configurado.
-    EMIT_CODE(" IN P2\r\n");
-
-    // Preserva o valor original no pós-fixo.
-    if(isPostfix)
-        EMIT_CODE(" PUSHD\r\n");
-
-            // Configura IDC sem perder o valor em DR.
-    EMIT_CODE(" PUSHD\r\n");
-    EMIT_CODE(" STD 0x80\r\n");
-    EMIT_CODE(" IDC\r\n");
-    EMIT_CODE(" POPD\r\n");
-
-    if(isIncrement)
-        EMIT_CODE(" INCR\r\n");
-    else
-        EMIT_CODE(" DECR\r\n");
-
-    // Grava no mesmo endereço, sem recalculá-lo.
-    EMIT_CODE(" PUSHD\r\n");
-    EMIT_CODE(" POPD\r\n");
-	EMIT_CODE(" OUT P2\r\n");
-
-    // Pós-fixo retorna o valor anterior.
-    if(isPostfix)
-        EMIT_CODE(" POPD\r\n");
-    
-	return 1;
-}
-
-int gen_incdec_local_vector_word(int rx, bool isPostfix, bool isIncrement){
-    // Precisamos de três registradores:
-    // address_rx: endereço do elemento
-    // low_rx:     byte baixo
-    // high_rx:    byte alto
-    //
-    // R2 é reservado para as operações SBW.
-
-    int regs[3];
-    int reg_count = 0;
-
-    for(int r = rx; r <= 7 && reg_count < 3; r++){
-
-        if(r == 2)
-            continue;
-
-        regs[reg_count++] = r;
-    }
-
-    if(reg_count < 3){
-        set_error(ERR_UNEXPECTED_TOKEN);
-        return 0;
-    }
-
-    int address_rx = regs[0];
-    int low_rx     = regs[1];
-    int high_rx    = regs[2];
-
-    bool preserve_r2 = rx > 2;
-
-    if(preserve_r2)
-        EMIT_CODE(" PUSH R2\r\n");
-
-    // ---------------------------------------------
-    // Lê o WORD local.
-    //
-    // O endereço-base aponta para o byte alto.
-    // O endereço + 1 aponta para o byte baixo.
-    //
-    // Resultado:
-    //   byte alto na pilha
-    //   byte baixo em DR
-    // ---------------------------------------------
-
-    EMIT_CODE(" LD R%d\r\n", address_rx);
-
-    // Lê o byte alto.
-    EMIT_CODE(" SBP\r\n");
-    EMIT_CODE(" PUSHD\r\n");
-
-    // Incrementa o endereço para alcançar o byte baixo.
-    rx_idc_config(address_rx);
-    EMIT_CODE(" INCR\r\n");
-    EMIT_CODE(" STL R%d\r\n", address_rx);
-
-    // Lê o byte baixo.
-    EMIT_CODE(" SBP\r\n");
-
-    // Transfere os bytes para os registradores.
-    EMIT_CODE(" LD R%d\r\n", low_rx);
-    EMIT_CODE(" POP R%d\r\n", high_rx);
-
-    // ---------------------------------------------
-    // Preserva o valor original no pós-fixo.
-    // ---------------------------------------------
-
-    if(isPostfix){
-
-        EMIT_CODE(" STL R%d\r\n", high_rx);
-        EMIT_CODE(" PUSHD\r\n");
-
-        EMIT_CODE(" STL R%d\r\n", low_rx);
-        EMIT_CODE(" PUSHD\r\n");
-    }
-
-    // ---------------------------------------------
-    // Incrementa/decrementa o WORD.
-    // ---------------------------------------------
-
-    int idc = (1 << 6) | (high_rx << 3) | low_rx;
-
-    EMIT_CODE(" STD 0x%02X\r\n", idc);
-    EMIT_CODE(" IDC\r\n");
-
-    if(isIncrement)
-        EMIT_CODE(" INCR\r\n");
-    else
-        EMIT_CODE(" DECR\r\n");
-
-    // ---------------------------------------------
-    // Grava o novo WORD.
-    //
-    // Primeiro o byte baixo:
-    // endereço-base + 1.
-    //
-    // Depois o byte alto:
-    // endereço-base.
-    // ---------------------------------------------
-
-    // Grava o byte baixo.
-    EMIT_CODE(" STL R%d\r\n", low_rx);
-    EMIT_CODE(" LD R2\r\n");
-    EMIT_CODE(" STL R%d\r\n", address_rx);
-    EMIT_CODE(" SBW\r\n");
-
-    // Retorna ao endereço do byte alto.
-    rx_idc_config(address_rx);
-    EMIT_CODE(" DECR\r\n");
-
-    // Grava o byte alto.
-    EMIT_CODE(" STL R%d\r\n", high_rx);
-    EMIT_CODE(" LD R2\r\n");
-    EMIT_CODE(" STL R%d\r\n", address_rx);
-    EMIT_CODE(" SBW\r\n");
-
-    // ---------------------------------------------
-    // Recupera o resultado da expressão.
-    // ---------------------------------------------
-
-    if(isPostfix){
-
-        // Recupera o valor antigo.
-        EMIT_CODE(" POP R%d\r\n", low_rx);
-        EMIT_CODE(" POP R%d\r\n", high_rx);
-
-        if(preserve_r2)
-            EMIT_CODE(" POP R2\r\n");
-
-        // Resultado pós-fixo:
-        // alto na pilha e baixo em DR.
-        EMIT_CODE(" STL R%d\r\n", high_rx);
-        EMIT_CODE(" PUSHD\r\n");
-
-        EMIT_CODE(" STL R%d\r\n", low_rx);
-
-    }else{
-
-        if(preserve_r2)
-            EMIT_CODE(" POP R2\r\n");
-
-        // Resultado prefixo:
-        // alto na pilha e baixo em DR.
-        EMIT_CODE(" STL R%d\r\n", high_rx);
-        EMIT_CODE(" PUSHD\r\n");
-
-        EMIT_CODE(" STL R%d\r\n", low_rx);
-    }
-    return 1;
-}
-
-int gen_incdec_global_pointer_word(int rx, bool isPostfix, bool isIncrement){
-    int low_rx = rx == 2 ? rx + 1 : rx;
-    int high_rx = rx == 1 ? rx + 2 : rx + 1;
-
-    if(high_rx > 7){
-        set_error(ERR_UNEXPECTED_TOKEN);
-        return 0;
-    }
-
-    // Lê WORD:
-    // byte alto na pilha e byte baixo em DR.
-    read_global_word();
-
-    EMIT_CODE(" LD R%d\r\n", low_rx);
-    EMIT_CODE(" POP R%d\r\n", high_rx);
-
-    // Preserva o valor original no pós-fixo.
-    if(isPostfix){
-
-        EMIT_CODE(" STL R%d\r\n", high_rx);
-        EMIT_CODE(" PUSHD\r\n");
-
-        EMIT_CODE(" STL R%d\r\n", low_rx);
-        EMIT_CODE(" PUSHD\r\n");
-    }
-
-    int idc = (1 << 6) | (high_rx << 3) | low_rx;
-
-    EMIT_CODE(" STD 0x%02X\r\n", idc);
-    EMIT_CODE(" IDC\r\n");
-
-    if(isIncrement)
-        EMIT_CODE(" INCR\r\n");
-    else
-        EMIT_CODE(" DECR\r\n");
-
-    // Prepara o novo WORD.
-    EMIT_CODE(" STL R%d\r\n", high_rx);
-    EMIT_CODE(" PUSHD\r\n");
-
-    EMIT_CODE(" STL R%d\r\n", low_rx);
-    EMIT_CODE(" PUSHD\r\n");
-
-    write_global_word();
-
-    if(isPostfix){
-
-        EMIT_CODE(" POP R%d\r\n", low_rx);
-        EMIT_CODE(" POP R%d\r\n", high_rx);
-
-        EMIT_CODE(" STL R%d\r\n", high_rx);
-        EMIT_CODE(" PUSHD\r\n");
-
-        EMIT_CODE(" STL R%d\r\n", low_rx);
-
-    }else{
-
-        EMIT_CODE(" STL R%d\r\n", high_rx);
-        EMIT_CODE(" PUSHD\r\n");
-
-        EMIT_CODE(" STL R%d\r\n", low_rx);
-    }
-    return 1;
-}
 
 int gen_incdec_pointer(AST *node, bool is_assign, int rx){
 
@@ -5569,8 +5069,16 @@ int gen_incdec_pointer(AST *node, bool is_assign, int rx){
 	
 	bool isGlobalTarget = info.isGlobal || info.isGlobalParam;
 	bool isLocalVector = !isGlobalTarget && !info.isParam && info.isLocalAddr;
+	    
 	bool isLocalParam = info.isParam && !info.isGlobalParam;
 	
+	/*
+	if((info.isParam && !info.isGlobalParam) ||
+	   (!isGlobalTarget && !isLocalVector)){
+	    set_error(ERR_UNEXPECTED_TOKEN);
+	    return 0;
+	}
+	*/
 	if(!isLocalParam && !isGlobalTarget && !isLocalVector){
 	    set_error(ERR_UNEXPECTED_TOKEN);
 	    return 0;
@@ -5578,10 +5086,13 @@ int gen_incdec_pointer(AST *node, bool is_assign, int rx){
 
     int pointee_type = 0;
 
-	if(target->value != TYPE_BYTE && target->value != TYPE_WORD &&
-	   target->right && target->right->type == NODE_IDENT){
+	if(target->value != TYPE_BYTE &&
+	   target->value != TYPE_WORD &&
+	   target->right &&
+	   target->right->type == NODE_IDENT){
 	
-	    pointee_type = get_param_pointee_type(target->right->ident);
+	    pointee_type =
+	        get_param_pointee_type(target->right->ident);
 	}
 	
 	bool isWord = target->value == TYPE_WORD || (target->value != TYPE_BYTE && pointee_type == TYPE_WORD);
@@ -5589,11 +5100,206 @@ int gen_incdec_pointer(AST *node, bool is_assign, int rx){
     bool isIncrement = node->type == NODE_INC;
 
 	if(isLocalParam && !isWord){
-	    return gen_incdec_local_param_byte(target, isPostfix, isIncrement, rx);
+	
+	    GenContext previous_context = save_gen_context();
+	
+	    int var = find_vars(target->right->ident);
+	
+	    if(var == -1){
+	        set_error(ERR_UNEXPECTED_TOKEN);
+	        return 0;
+	    }
+	
+	    // Configura a leitura como BYTE.
+	    pointer_read_width = 1;
+	    expression_width = WIDTH_BYTE;
+	    word_decl = false;
+	    word_attr = false;
+	
+	    // Lê o valor apontado pelo parâmetro local.
+	    if(!gen_io_pointer(target, false, rx)){
+	        restore_gen_context(previous_context);
+	        return 0;
+	    }
+	
+	    // Pós-fixo: preserva o valor original.
+	    if(isPostfix)
+	        EMIT_CODE(" PUSHD\r\n");
+	
+	    // Configura o IDC para operar sobre DR.
+	    EMIT_CODE(" PUSHD\r\n");
+	    EMIT_CODE(" STD 0x80\r\n");
+	    EMIT_CODE(" IDC\r\n");
+	    EMIT_CODE(" POPD\r\n");
+	
+	    // Incrementa ou decrementa.
+	    if(isIncrement)
+	        EMIT_CODE(" INCR\r\n");
+	    else
+	        EMIT_CODE(" DECR\r\n");
+	
+	    // Preserva o novo valor durante a gravação.
+		EMIT_CODE(" PUSHD\r\n");
+		
+		// Escreve através do ponteiro local.
+		if(!write_local_param_pointer(scope_var->var[var].addr, false, rx)){
+		    restore_gen_context(previous_context);
+		    return 0;
+		}
+		
+		// Recupera o novo valor.
+		EMIT_CODE(" POPD\r\n");
+		
+		// Pós-fixo: recupera o valor original.
+		if(isPostfix)
+		    EMIT_CODE(" POPD\r\n");
+	
+	    // Recupera o resultado da expressão.
+	    // A rotina de escrita pode alterar DR.
+	    // Por isso, precisamos preservar o resultado antes dela.
+	    restore_gen_context(previous_context);
+	
+	    return 1;
 	}
 	
 	if(isLocalParam && isWord){
-		return gen_incdec_local_param_word(target, isPostfix, isIncrement, rx);
+	
+	    GenContext previous_context = save_gen_context();
+	
+	    int var = find_vars(target->right->ident);
+	
+	    if(var == -1){
+	        set_error(ERR_UNEXPECTED_TOKEN);
+	        return 0;
+	    }
+	
+	    // Mantém a leitura do ponteiro como WORD.
+	    pointer_read_width = 2;
+	    expression_width = WIDTH_WORD;
+	    word_decl = true;
+	    word_attr = true;
+	
+	    // A rotina de escrita utiliza R2 para o byte baixo.
+	    // Calculamos o registrador do byte alto seguindo
+	    // exatamente a convenção de write_local_param_pointer().
+	    int offset_rx = rx + 1;
+	
+	    if(offset_rx == 2)
+	        offset_rx++;
+	
+	    int high_rx = offset_rx + 1;
+	
+	    if(high_rx == 2)
+	        high_rx++;
+	
+	    if(high_rx > 7){
+	        set_error(ERR_UNEXPECTED_TOKEN);
+	        restore_gen_context(previous_context);
+	        return 0;
+	    }
+	
+	    // -------------------------------------------------
+	    // Lê o WORD apontado pelo parâmetro local.
+	    //
+	    // Resultado:
+	    //   byte alto na pilha
+	    //   byte baixo em DR
+	    // -------------------------------------------------
+	
+	    if(!gen_io_pointer(target, false, rx)){
+	        restore_gen_context(previous_context);
+	        return 0;
+	    }
+	
+	    // Transfere os bytes para os registradores usados
+	    // pela rotina de incremento e gravação.
+	    EMIT_CODE(" LD R2\r\n");
+	    EMIT_CODE(" POP R%d\r\n", high_rx);
+	
+	    // -------------------------------------------------
+	    // Preserva o WORD original no pós-fixo.
+	    //
+	    // Pilha:
+	    //   byte baixo original (topo)
+	    //   byte alto original
+	    // -------------------------------------------------
+	
+	    if(isPostfix){
+	
+	        EMIT_CODE(" STL R%d\r\n", high_rx);
+	        EMIT_CODE(" PUSHD\r\n");
+	
+	        EMIT_CODE(" STL R2\r\n");
+	        EMIT_CODE(" PUSHD\r\n");
+	    }
+	
+	    // -------------------------------------------------
+	    // Configura o IDC para operar sobre os dois bytes.
+	    // -------------------------------------------------
+	
+	    int idc = (1 << 6) | (high_rx << 3) | 2;
+	
+	    EMIT_CODE(" STD 0x%02X\r\n", idc);
+	    EMIT_CODE(" IDC\r\n");
+	
+	    if(isIncrement)
+	        EMIT_CODE(" INCR\r\n");
+	    else
+	        EMIT_CODE(" DECR\r\n");
+	
+	    // -------------------------------------------------
+	    // Preserva o novo WORD para a rotina de gravação.
+	    //
+	    // Salvamos primeiro o byte baixo e depois o alto,
+	    // pois write_local_param_pointer() consome o alto
+	    // com POP e recebe o baixo em DR.
+	    // -------------------------------------------------
+	
+	    EMIT_CODE(" STL R2\r\n");
+	    EMIT_CODE(" PUSHD\r\n");
+	
+	    EMIT_CODE(" STL R%d\r\n", high_rx);
+	    EMIT_CODE(" PUSHD\r\n");
+	
+	    EMIT_CODE(" STL R2\r\n");
+	
+	    // -------------------------------------------------
+	    // Grava o novo WORD através do ponteiro local.
+	    // -------------------------------------------------
+	
+	    if(!write_local_param_pointer(scope_var->var[var].addr, true, rx)){
+	        restore_gen_context(previous_context);
+	        return 0;
+	    }
+	
+	    // Recupera o byte baixo do novo WORD.
+	    EMIT_CODE(" POPD\r\n");
+	
+	    // -------------------------------------------------
+	    // Recupera o resultado da expressão.
+	    // -------------------------------------------------
+	
+	    if(isPostfix){
+	
+	        // Descarta o baixo do novo WORD e recupera
+	        // os dois bytes do valor original.
+	        EMIT_CODE(" POP R2\r\n");
+	        EMIT_CODE(" POP R%d\r\n", high_rx);
+	
+	    }
+	
+	    // Resultado da expressão:
+	    //   byte alto na pilha
+	    //   byte baixo em DR
+	
+	    EMIT_CODE(" STL R%d\r\n", high_rx);
+	    EMIT_CODE(" PUSHD\r\n");
+	
+	    EMIT_CODE(" STL R2\r\n");
+	
+	    restore_gen_context(previous_context);
+	
+	    return 1;
 	}
 
     GenContext previous_context = save_gen_context();
@@ -5652,11 +5358,17 @@ int gen_incdec_pointer(AST *node, bool is_assign, int rx){
 	    word_attr = base_word;
 	}
 
-    bool force_word_array_byte_index = 	isWord && target->right && target->right->type == NODE_ADD &&
-        								target->right->right && target->right->right->type == NODE_SHT_LEFT &&
-        								target->right->right->left && infer_eval_width(target->right->right->left) == WIDTH_BYTE;
+    bool force_word_array_byte_index =
+        isWord &&
+        target->right &&
+        target->right->type == NODE_ADD &&
+        target->right->right &&
+        target->right->right->type == NODE_SHT_LEFT &&
+        target->right->right->left &&
+        infer_eval_width(target->right->right->left) == WIDTH_BYTE;
 
-    force_byte_index = previous_force_byte_index || force_word_array_byte_index;
+    force_byte_index =
+        previous_force_byte_index || force_word_array_byte_index;
 
     // -------------------------------------------------
     // Calcula o endereço UMA ÚNICA VEZ.
@@ -5687,16 +5399,333 @@ int gen_incdec_pointer(AST *node, bool is_assign, int rx){
 
     force_byte_index = previous_force_byte_index;
 
-    int result = (isLocalVector) ? 	((!isWord) 	? gen_incdec_local_vector_byte(address_rx, rx, isPostfix, isIncrement)
-            									: gen_incdec_local_vector_word(rx, isPostfix, isIncrement))
-    							 :
-        							((!isWord) 	? gen_incdec_global_pointer_byte(isPostfix, isIncrement)
-            									: gen_incdec_global_pointer_word(rx, isPostfix, isIncrement));
+    // -------------------------------------------------
+    // BYTE
+    // -------------------------------------------------
 
-    if(!result){
-        restore_gen_context(previous_context);
-        return 0;
+    if(!isWord){
+
+		if(isLocalVector){
+		
+		    bool preserve_r2 = rx > 2;
+		
+		    // O endereço já está preservado em address_rx.
+		    // Lê o elemento local.
+		    EMIT_CODE(" SBP\r\n");
+		
+		    // Pós-fixo: preserva o valor original.
+		    if(isPostfix)
+		        EMIT_CODE(" PUSHD\r\n");
+		
+		    // Preserva R2 quando ele pertence ao contexto externo.
+		    if(preserve_r2)
+		        EMIT_CODE(" PUSH R2\r\n");
+		
+		    // Preserva o valor original durante a configuração do IDC.
+			EMIT_CODE(" PUSHD\r\n");
+			
+			// Configura IDC para operar diretamente sobre DR.
+			EMIT_CODE(" STD 0x80\r\n");
+			EMIT_CODE(" IDC\r\n");
+			
+			// Recupera o valor original.
+			EMIT_CODE(" POPD\r\n");
+			
+			// Executa o incremento ou decremento.
+			if(isIncrement)
+			    EMIT_CODE(" INCR\r\n");
+			else
+			    EMIT_CODE(" DECR\r\n");
+			
+			// Preserva o novo valor durante a gravação.
+			EMIT_CODE(" PUSHD\r\n");
+			
+			// R2 recebe o novo valor.
+			EMIT_CODE(" LD R2\r\n");
+		
+		    // Recupera o endereço original.
+		    EMIT_CODE(" STL R%d\r\n", address_rx);
+		
+		    // Grava o novo valor no elemento local.
+		    EMIT_CODE(" SBW\r\n");
+		
+		    // Recupera o novo valor.
+		    EMIT_CODE(" POPD\r\n");
+		
+		    if(preserve_r2)
+		        EMIT_CODE(" POP R2\r\n");
+		
+		    // Pós-fixo retorna o valor anterior.
+		    if(isPostfix)
+		        EMIT_CODE(" POPD\r\n");
+		
+		}else{
+			
+			// Lê o elemento usando o endereço já configurado.
+	        EMIT_CODE(" IN P2\r\n");
+	
+	        // Preserva o valor original no pós-fixo.
+	        if(isPostfix)
+	            EMIT_CODE(" PUSHD\r\n");
+	
+	        // Configura IDC sem perder o valor em DR.
+	        EMIT_CODE(" PUSHD\r\n");
+	        EMIT_CODE(" STD 0x80\r\n");
+	        EMIT_CODE(" IDC\r\n");
+	        EMIT_CODE(" POPD\r\n");
+	
+	        if(isIncrement)
+	            EMIT_CODE(" INCR\r\n");
+	        else
+	            EMIT_CODE(" DECR\r\n");
+	
+	        // Grava no mesmo endereço, sem recalculá-lo.
+	        EMIT_CODE(" PUSHD\r\n");
+	        EMIT_CODE(" POPD\r\n");
+	        EMIT_CODE(" OUT P2\r\n");
+	
+	        // Pós-fixo retorna o valor anterior.
+	        if(isPostfix)
+	            EMIT_CODE(" POPD\r\n");
+	            
+		}
     }
+
+    // -------------------------------------------------
+    // WORD
+    // -------------------------------------------------
+
+
+	else{
+	
+	    // -------------------------------------------------
+	    // WORD LOCAL
+	    // -------------------------------------------------
+	
+	    if(isLocalVector){
+	
+	        // Precisamos de três registradores:
+	        // address_rx: endereço do elemento
+	        // low_rx:     byte baixo
+	        // high_rx:    byte alto
+	        //
+	        // R2 é reservado para as operações SBW.
+	
+	        int regs[3];
+	        int reg_count = 0;
+	
+	        for(int r = rx; r <= 7 && reg_count < 3; r++){
+	
+	            if(r == 2)
+	                continue;
+	
+	            regs[reg_count++] = r;
+	        }
+	
+	        if(reg_count < 3){
+	            set_error(ERR_UNEXPECTED_TOKEN);
+	            restore_gen_context(previous_context);
+	            return 0;
+	        }
+	
+	        int address_rx = regs[0];
+	        int low_rx     = regs[1];
+	        int high_rx    = regs[2];
+	
+	        bool preserve_r2 = rx > 2;
+	
+	        if(preserve_r2)
+	            EMIT_CODE(" PUSH R2\r\n");
+	
+	        // ---------------------------------------------
+	        // Lê o WORD local.
+	        //
+	        // O endereço-base aponta para o byte alto.
+	        // O endereço + 1 aponta para o byte baixo.
+	        //
+	        // Resultado:
+	        //   byte alto na pilha
+	        //   byte baixo em DR
+	        // ---------------------------------------------
+	
+	        EMIT_CODE(" LD R%d\r\n", address_rx);
+	
+	        // Lê o byte alto.
+	        EMIT_CODE(" SBP\r\n");
+	        EMIT_CODE(" PUSHD\r\n");
+	
+	        // Incrementa o endereço para alcançar o byte baixo.
+	        rx_idc_config(address_rx);
+	        EMIT_CODE(" INCR\r\n");
+	        EMIT_CODE(" STL R%d\r\n", address_rx);
+	
+	        // Lê o byte baixo.
+	        EMIT_CODE(" SBP\r\n");
+	
+	        // Transfere os bytes para os registradores.
+	        EMIT_CODE(" LD R%d\r\n", low_rx);
+	        EMIT_CODE(" POP R%d\r\n", high_rx);
+	
+	        // ---------------------------------------------
+	        // Preserva o valor original no pós-fixo.
+	        // ---------------------------------------------
+	
+	        if(isPostfix){
+	
+	            EMIT_CODE(" STL R%d\r\n", high_rx);
+	            EMIT_CODE(" PUSHD\r\n");
+	
+	            EMIT_CODE(" STL R%d\r\n", low_rx);
+	            EMIT_CODE(" PUSHD\r\n");
+	        }
+	
+	        // ---------------------------------------------
+	        // Incrementa/decrementa o WORD.
+	        // ---------------------------------------------
+	
+	        int idc = (1 << 6) | (high_rx << 3) | low_rx;
+	
+	        EMIT_CODE(" STD 0x%02X\r\n", idc);
+	        EMIT_CODE(" IDC\r\n");
+	
+	        if(isIncrement)
+	            EMIT_CODE(" INCR\r\n");
+	        else
+	            EMIT_CODE(" DECR\r\n");
+	
+	        // ---------------------------------------------
+	        // Grava o novo WORD.
+	        //
+	        // Primeiro o byte baixo:
+	        // endereço-base + 1.
+	        //
+	        // Depois o byte alto:
+	        // endereço-base.
+	        // ---------------------------------------------
+	
+	        // Grava o byte baixo.
+	        EMIT_CODE(" STL R%d\r\n", low_rx);
+	        EMIT_CODE(" LD R2\r\n");
+	        EMIT_CODE(" STL R%d\r\n", address_rx);
+	        EMIT_CODE(" SBW\r\n");
+	
+	        // Retorna ao endereço do byte alto.
+	        rx_idc_config(address_rx);
+	        EMIT_CODE(" DECR\r\n");
+	
+	        // Grava o byte alto.
+	        EMIT_CODE(" STL R%d\r\n", high_rx);
+	        EMIT_CODE(" LD R2\r\n");
+	        EMIT_CODE(" STL R%d\r\n", address_rx);
+	        EMIT_CODE(" SBW\r\n");
+	
+	        // ---------------------------------------------
+	        // Recupera o resultado da expressão.
+	        // ---------------------------------------------
+	
+	        if(isPostfix){
+	
+	            // Recupera o valor antigo.
+	            EMIT_CODE(" POP R%d\r\n", low_rx);
+	            EMIT_CODE(" POP R%d\r\n", high_rx);
+	
+	            if(preserve_r2)
+	                EMIT_CODE(" POP R2\r\n");
+	
+	            // Resultado pós-fixo:
+	            // alto na pilha e baixo em DR.
+	            EMIT_CODE(" STL R%d\r\n", high_rx);
+	            EMIT_CODE(" PUSHD\r\n");
+	
+	            EMIT_CODE(" STL R%d\r\n", low_rx);
+	
+	        }else{
+	
+	            if(preserve_r2)
+	                EMIT_CODE(" POP R2\r\n");
+	
+	            // Resultado prefixo:
+	            // alto na pilha e baixo em DR.
+	            EMIT_CODE(" STL R%d\r\n", high_rx);
+	            EMIT_CODE(" PUSHD\r\n");
+	
+	            EMIT_CODE(" STL R%d\r\n", low_rx);
+	        }
+	
+	    }
+	
+	    // -------------------------------------------------
+	    // WORD GLOBAL
+	    // Mantém exatamente a implementação anterior.
+	    // -------------------------------------------------
+	
+	    else{
+	
+	        int low_rx = rx == 2 ? rx + 1 : rx;
+	        int high_rx = rx == 1 ? rx + 2 : rx + 1;
+	
+	        if(high_rx > 7){
+	            set_error(ERR_UNEXPECTED_TOKEN);
+	            restore_gen_context(previous_context);
+	            return 0;
+	        }
+	
+	        // Lê WORD:
+	        // byte alto na pilha e byte baixo em DR.
+	        read_global_word();
+	
+	        EMIT_CODE(" LD R%d\r\n", low_rx);
+	        EMIT_CODE(" POP R%d\r\n", high_rx);
+	
+	        // Preserva o valor original no pós-fixo.
+	        if(isPostfix){
+	
+	            EMIT_CODE(" STL R%d\r\n", high_rx);
+	            EMIT_CODE(" PUSHD\r\n");
+	
+	            EMIT_CODE(" STL R%d\r\n", low_rx);
+	            EMIT_CODE(" PUSHD\r\n");
+	        }
+	
+	        int idc = (1 << 6) | (high_rx << 3) | low_rx;
+	
+	        EMIT_CODE(" STD 0x%02X\r\n", idc);
+	        EMIT_CODE(" IDC\r\n");
+	
+	        if(isIncrement)
+	            EMIT_CODE(" INCR\r\n");
+	        else
+	            EMIT_CODE(" DECR\r\n");
+	
+	        // Prepara o novo WORD.
+	        EMIT_CODE(" STL R%d\r\n", high_rx);
+	        EMIT_CODE(" PUSHD\r\n");
+	
+	        EMIT_CODE(" STL R%d\r\n", low_rx);
+	        EMIT_CODE(" PUSHD\r\n");
+	
+	        write_global_word();
+	
+	        if(isPostfix){
+	
+	            EMIT_CODE(" POP R%d\r\n", low_rx);
+	            EMIT_CODE(" POP R%d\r\n", high_rx);
+	
+	            EMIT_CODE(" STL R%d\r\n", high_rx);
+	            EMIT_CODE(" PUSHD\r\n");
+	
+	            EMIT_CODE(" STL R%d\r\n", low_rx);
+	
+	        }else{
+	
+	            EMIT_CODE(" STL R%d\r\n", high_rx);
+	            EMIT_CODE(" PUSHD\r\n");
+	
+	            EMIT_CODE(" STL R%d\r\n", low_rx);
+	        }
+	    }
+	}
+
 
     restore_gen_context(previous_context);
 
