@@ -139,7 +139,8 @@ typedef enum {
 	TOK_INC,
 	TOK_DEC,
 	TOK_GLOBAL,
-	TOK_LOCAL
+	TOK_LOCAL,
+	TOK_AUTO
 } TokenType;
 
 
@@ -296,7 +297,7 @@ Scope *global_scope = NULL;
 Scope *current_scope = NULL;
 Scope *scope_var = NULL;
 CTX ctx;
-ParamScopeMode current_param_mode = PARAM_SCOPE_AUTO;
+ParamScopeMode current_param_mode = PARAM_SCOPE_GLOBAL;
 
 typedef struct {
     bool word_decl;
@@ -584,7 +585,7 @@ bool add_var(char *name, VarType type, ScopeType scope, int addr) {
     current_scope->var[i].addr = addr;
     current_scope->var[i].array_size = 1;
     current_scope->var[i].is_array = false;
-    current_scope->var[i].param_mode = PARAM_SCOPE_AUTO;
+    current_scope->var[i].param_mode = PARAM_SCOPE_GLOBAL;
     current_scope->vars++;
     
     return true;
@@ -801,6 +802,7 @@ void wrx_lexer(char *src) {
 			else if (!strcmp(buf, "asm"))		add_token(TOK_ASM, 0, buf, line);
 			else if (!strcmp(buf, "global"))	add_token(TOK_GLOBAL, 0, buf, line);
 			else if (!strcmp(buf, "local"))		add_token(TOK_LOCAL, 0, buf, line);
+			else if (!strcmp(buf, "auto"))		add_token(TOK_AUTO, 0, buf, line);
             else 								add_token(TOK_IDENT,0,buf,line);
 
             continue;
@@ -1073,15 +1075,17 @@ AST *parse_primary() {
 					}else if(arg->type == NODE_STRING){
 					    arg_size = TYPE_WORD;
 					}else if(arg->type == NODE_ADDRESS){
-					
+							/*
 						    arg_size = (i < func->param_count &&
 						                func->param_modes[i] == PARAM_SCOPE_LOCAL)
 						                    ? TYPE_BYTE
 						                    : TYPE_WORD;
 						
 						    // Infere o tipo do conteúdo apontado.
+						    // UPDATED
 						    if(i < func->param_count &&
-						       (func->param_modes[i] == PARAM_SCOPE_GLOBAL ||
+						       (//func->param_modes[i] == PARAM_SCOPE_AUTO ||
+							   	func->param_modes[i] == PARAM_SCOPE_GLOBAL ||
 						        func->param_modes[i] == PARAM_SCOPE_LOCAL) &&
 						       func->pointee_types[i] == 0 &&
 						       arg->right &&
@@ -1095,6 +1099,38 @@ AST *parse_primary() {
 						                scope_var->var[pointee_var].type;
 						        }
 						    }
+						    */
+						    
+						    // AUTO_CHANGED
+						    
+						    //arg_size = TYPE_WORD;
+						    arg_size = (i < func->param_count && func->param_modes[i] == PARAM_SCOPE_LOCAL)
+						                    ? TYPE_BYTE
+						                    : TYPE_WORD;
+
+							// Infere o tipo apontado somente para parâmetros AUTO.
+							if(i < func->param_count &&
+							   func->param_modes[i] == PARAM_SCOPE_AUTO &&
+							   func->param_types[i] == TYPE_WORD &&
+							   func->pointee_types[i] == 0 &&
+							   arg->right &&
+							   arg->right->type == NODE_IDENT &&
+							   arg->right->ident){
+							
+							    int pointee_var = find_vars(arg->right->ident);
+							
+							    if(pointee_var != -1 &&
+							       !scope_var->var[pointee_var].is_array &&
+							       (scope_var->var[pointee_var].scope == GLOBAL ||
+							        scope_var->var[pointee_var].scope == LOCAL)){
+							
+							        //func->pointee_types[i] = scope_var->var[pointee_var].type;
+							        //AUTO_CHANGED
+							        if(func->pointee_types[i] == 0){
+									    func->pointee_types[i] = scope_var->var[pointee_var].type;
+									}
+							    }
+							}
 						}else if(
 							arg->type == NODE_POINTER || ((arg->type >= NODE_ADD && arg->type <= NODE_SHT_RIGHT) ||
 	                		arg->type == NODE_OR || arg->type == NODE_AND || arg->type == NODE_MOD ||
@@ -1985,12 +2021,17 @@ Stmt* parse_function() {
     	int param_i = 4;
         while (1) {
 
-            ParamScopeMode param_mode = PARAM_SCOPE_AUTO;
+            ParamScopeMode param_mode = PARAM_SCOPE_GLOBAL;
+            bool explicit_global = false;
 
-			if(match(TOK_GLOBAL))
-			    param_mode = PARAM_SCOPE_GLOBAL;
-			else if(match(TOK_LOCAL))
-			    param_mode = PARAM_SCOPE_LOCAL;
+			if(match(TOK_AUTO)){
+				param_mode = PARAM_SCOPE_AUTO;
+			}if(match(TOK_GLOBAL)){
+				param_mode = PARAM_SCOPE_GLOBAL;
+				explicit_global = true;	
+			}else if(match(TOK_LOCAL)){
+				param_mode = PARAM_SCOPE_LOCAL;	
+			}
 			
 			VarType ptype;
 			if(match(TOK_BYTE))
@@ -2000,8 +2041,9 @@ Stmt* parse_function() {
 			else
 			    return NULL;
 			
-			if((param_mode == PARAM_SCOPE_GLOBAL && ptype != TYPE_WORD) ||
-			   (param_mode == PARAM_SCOPE_LOCAL  && ptype != TYPE_BYTE)){
+			if((explicit_global && ptype != TYPE_WORD) ||
+			   (param_mode == PARAM_SCOPE_LOCAL  && ptype != TYPE_BYTE) ||
+   			   (param_mode == PARAM_SCOPE_AUTO   && ptype != TYPE_WORD)){
 			    set_error(ERR_IMCOMPATIBLE_TYPE);
 			    return NULL;
 			}
@@ -3413,19 +3455,15 @@ void read_local_pointer_byte(){
 	EMIT_CODE(" SBP\r\n");
 }
 
-/*
-void read_local_pointer_word(int rx){
-	EMIT_CODE(" LD R%d\r\n", ++rx);
-	rx_idc_config(rx);
-	EMIT_CODE(" INCR\r\n");
-	EMIT_CODE(" SBP\r\n");
-	EMIT_CODE(" PUSHD\r\n");
-	EMIT_CODE(" DECR\r\n");
-	EMIT_CODE(" STL R%d\r\n", rx--);
-	EMIT_CODE(" SBP\r\n");
-}
-*/
+void read_local_auto_address(int offset){
 
+    // Bit 15 = 1: identifica endereço local.
+    EMIT_CODE(" STD 0x80\r\n");
+    EMIT_CODE(" PUSHD\r\n");
+
+    // Byte baixo: offset da variável local.
+    read_local_address(offset);
+}
 
 void read_local_pointer_word(int rx){
     EMIT_CODE(" LD R%d\r\n", ++rx);
@@ -4089,7 +4127,14 @@ int gen_io_address(AST *node, bool is_assign, int rx){
 			)
 				offset++;
 			
-			read_local_address(offset); // +1
+			//read_local_address(offset);
+			// AUTO_CHANGED
+			if(current_param_mode == PARAM_SCOPE_AUTO && !scope_var->var[var].is_array){
+			    read_local_auto_address(offset);
+			}else{
+			    read_local_address(offset);
+			}
+			
 		}
 	}else{
 		gen(node->right, is_assign, rx);
@@ -4239,12 +4284,13 @@ int gen_functions_call(AST *node, bool is_assign, int rx){
 	    bool old_word_decl = word_decl;
 	    int old_pointer_width = pointer_read_width;
 		
-		ParamScopeMode param_mode = PARAM_SCOPE_AUTO;
+		ParamScopeMode param_mode = PARAM_SCOPE_GLOBAL;
 
 		if(function_idx >= 0 && i < functab[function_idx].param_count)
 		    param_mode = functab[function_idx].param_modes[i];
 		    
 		// bool arg_less_param = (function_idx >= 0) ? i < functab[function_idx].param_count : false;
+		/*
 		if(param_mode == PARAM_SCOPE_GLOBAL){
 		    AST *arg = node->args[i];
 		
@@ -4261,6 +4307,7 @@ int gen_functions_call(AST *node, bool is_assign, int rx){
 		        return 0;
 		    }
 		}
+		*/
 		
 		if(param_mode == PARAM_SCOPE_LOCAL){
 		    AST *arg = node->args[i];
@@ -4282,6 +4329,84 @@ int gen_functions_call(AST *node, bool is_assign, int rx){
 		        return 0;
 		    }
 		}
+		
+		// AUTO_CHANGED
+		if(param_mode == PARAM_SCOPE_AUTO){
+		
+		    AST *arg = node->args[i];
+		
+		    // AUTO aceita somente &identificador.
+		    if(arg->type != NODE_ADDRESS ||
+		       !arg->right ||
+		       arg->right->type != NODE_IDENT ||
+		       !arg->right->ident){
+		
+		        set_error(ERR_IMCOMPATIBLE_TYPE);
+		        return 0;
+		    }
+		
+		    // AUTO precisa receber um parâmetro WORD.
+		    if(function_idx < 0 ||
+		       i >= functab[function_idx].param_count ||
+		       functab[function_idx].param_types[i] != TYPE_WORD){
+		
+		        set_error(ERR_IMCOMPATIBLE_TYPE);
+		        return 0;
+		    }
+		
+		    int var = find_vars(arg->right->ident);
+		
+		    if(var == -1 ||
+		       scope_var->var[var].is_array ||
+		       (scope_var->var[var].scope != GLOBAL &&
+		        scope_var->var[var].scope != LOCAL)){
+		
+		        set_error(ERR_IMCOMPATIBLE_TYPE);
+		        return 0;
+		    }
+		
+		    // O tipo apontado deve ser consistente entre chamadas.
+		    VarType pointee = scope_var->var[var].type;
+		
+		    if(functab[function_idx].pointee_types[i] == 0){
+		
+		        functab[function_idx].pointee_types[i] = pointee;
+		
+		    }else if(functab[function_idx].pointee_types[i] != pointee){
+		
+		        set_error(ERR_IMCOMPATIBLE_TYPE);
+		        return 0;
+		    }
+		}
+		
+		// UPDATED
+		// UPDATED 2 - Comment: This was rejecting Strings ou non-variable addresses
+		/*
+		if(param_mode == PARAM_SCOPE_AUTO){
+
+		    AST *arg = node->args[i];
+		
+		    if(arg->type != NODE_ADDRESS ||
+		       !arg->right ||
+		       arg->right->type != NODE_IDENT ||
+		       !arg->right->ident){
+		
+		        set_error(ERR_IMCOMPATIBLE_TYPE);
+		        return 0;
+		    }
+		
+		    int var = find_vars(arg->right->ident);
+		
+		    if(var == -1 ||
+		       (scope_var->var[var].scope != GLOBAL &&
+		        scope_var->var[var].scope != LOCAL) ||
+		       scope_var->var[var].is_array){
+		
+		        set_error(ERR_IMCOMPATIBLE_TYPE);
+		        return 0;
+		    }
+		}
+		*/
 
 		// era arg_less_param na condicional
 	    if (node->arg_types) {
@@ -4984,8 +5109,7 @@ int resolve_pointer_target(AST *target, PointerTargetInfo *info){
         info->isParam = scope_var->var[var].scope == PARAM ||
                         scope_var->var[var].scopeval == PARAM;
 		
-		info->isGlobalParam = 	info->isParam &&
-    							scope_var->var[var].param_mode == PARAM_SCOPE_GLOBAL;
+		info->isGlobalParam = 	info->isParam && scope_var->var[var].param_mode == PARAM_SCOPE_GLOBAL;
     
         info->offset = info->isParam
             ? -scope_var->var[var].addr
@@ -5039,8 +5163,7 @@ int resolve_pointer_target(AST *target, PointerTargetInfo *info){
 	
     info->isLocalAddr = info->isLocalAddr && !info->isGlobal;
 
-	info->isGlobalParam = 	info->isParam &&
-    						scope_var->var[var].param_mode == PARAM_SCOPE_GLOBAL;
+	info->isGlobalParam = 	info->isParam && scope_var->var[var].param_mode == PARAM_SCOPE_GLOBAL;
     							
     info->offset = info->isParam
         ? -scope_var->var[var].addr

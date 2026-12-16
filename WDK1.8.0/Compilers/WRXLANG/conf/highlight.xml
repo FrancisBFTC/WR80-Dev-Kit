@@ -26,7 +26,7 @@
             <Keywords name="Folders in comment, close"></Keywords>
             <Keywords name="Keywords1">for while if else byte word break continue return asm</Keywords>
             <Keywords name="Keywords2"></Keywords>
-            <Keywords name="Keywords3">include define use from global local</Keywords>
+            <Keywords name="Keywords3">include define use from global local auto</Keywords>
             <Keywords name="Keywords4"></Keywords>
             <Keywords name="Keywords5"></Keywords>
             <Keywords name="Keywords6"></Keywords>

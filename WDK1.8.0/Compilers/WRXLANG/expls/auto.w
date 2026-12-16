@@ -1,4 +1,4 @@
-word testar(word p){
+word testar(global word p){
     return 0;
 }
 
