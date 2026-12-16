@@ -422,9 +422,9 @@ typedef struct {
     VarType ret_type;
     int param_count;
     VarType param_types[MAX_PARAMS]; // CHANGE
-    ParamScopeMode param_modes[MAX_PARAMS];
-    
     VarType pointee_types[MAX_PARAMS];
+    ParamScopeMode param_modes[MAX_PARAMS];
+    bool explicit_globals[MAX_PARAMS];
 } Function;
 
 #define MAX_FUNCTIONS 64
@@ -481,7 +481,7 @@ bool add_function(const char *name, VarType type, int param_count) {
 
 // CHANGE
 
-bool add_function(const char *name, VarType type, int param_count, const VarType *param_types, const ParamScopeMode *param_modes) {
+bool add_function(const char *name, VarType type, int param_count, const VarType *param_types, const ParamScopeMode *param_modes, const bool *explicit_globals) {
     if (find_function(name) != -1) {
         printf("[error] function '%s' already exists\n", name);
         return false;
@@ -502,6 +502,7 @@ bool add_function(const char *name, VarType type, int param_count, const VarType
     for (int i = 0; i < param_count; i++){
 	    func->param_types[i] = param_types[i];
 	    func->param_modes[i] = param_modes[i];
+	    func->explicit_globals[i] = explicit_globals[i];
 	    func->pointee_types[i] = 0;
 	}
 
@@ -2014,6 +2015,7 @@ Stmt* parse_function() {
     int param_count = 0;
     VarType param_types[MAX_PARAMS]; // CHANGE
     ParamScopeMode param_modes[MAX_PARAMS];
+    bool param_explicit_global[MAX_PARAMS];
     
 	enter_scope(PARSER, STMT_FUNCTION);
 	
@@ -2065,6 +2067,7 @@ Stmt* parse_function() {
             current_scope->var[current_scope->vars - 1].param_mode = param_mode;
 			param_types[param_count] = ptype; // CHANGE
             param_modes[param_count] = param_mode;
+            param_explicit_global[param_count] = explicit_global;
             
 			param_count++;
             param_i += ptype;
@@ -2080,7 +2083,7 @@ Stmt* parse_function() {
     //add_function(name, ret, param_count);
     
     // CHANGE
-	if (!add_function(name, ret, param_count, param_types, param_modes))
+	if (!add_function(name, ret, param_count, param_types, param_modes, param_explicit_global))
     	return NULL;
 
     //expect(TOK_LBRACE, ERR_EXPECT_LBRACE);
@@ -4289,9 +4292,7 @@ int gen_functions_call(AST *node, bool is_assign, int rx){
 		if(function_idx >= 0 && i < functab[function_idx].param_count)
 		    param_mode = functab[function_idx].param_modes[i];
 		    
-		// bool arg_less_param = (function_idx >= 0) ? i < functab[function_idx].param_count : false;
-		/*
-		if(param_mode == PARAM_SCOPE_GLOBAL){
+		if(param_mode == PARAM_SCOPE_GLOBAL && functab[function_idx].explicit_globals[i]){
 		    AST *arg = node->args[i];
 		
 		    if(arg->type != NODE_ADDRESS || !arg->right || arg->right->type != NODE_IDENT 
@@ -4307,7 +4308,6 @@ int gen_functions_call(AST *node, bool is_assign, int rx){
 		        return 0;
 		    }
 		}
-		*/
 		
 		if(param_mode == PARAM_SCOPE_LOCAL){
 		    AST *arg = node->args[i];
@@ -4378,35 +4378,6 @@ int gen_functions_call(AST *node, bool is_assign, int rx){
 		        return 0;
 		    }
 		}
-		
-		// UPDATED
-		// UPDATED 2 - Comment: This was rejecting Strings ou non-variable addresses
-		/*
-		if(param_mode == PARAM_SCOPE_AUTO){
-
-		    AST *arg = node->args[i];
-		
-		    if(arg->type != NODE_ADDRESS ||
-		       !arg->right ||
-		       arg->right->type != NODE_IDENT ||
-		       !arg->right->ident){
-		
-		        set_error(ERR_IMCOMPATIBLE_TYPE);
-		        return 0;
-		    }
-		
-		    int var = find_vars(arg->right->ident);
-		
-		    if(var == -1 ||
-		       (scope_var->var[var].scope != GLOBAL &&
-		        scope_var->var[var].scope != LOCAL) ||
-		       scope_var->var[var].is_array){
-		
-		        set_error(ERR_IMCOMPATIBLE_TYPE);
-		        return 0;
-		    }
-		}
-		*/
 
 		// era arg_less_param na condicional
 	    if (node->arg_types) {
