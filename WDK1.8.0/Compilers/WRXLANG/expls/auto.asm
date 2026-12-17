@@ -33,29 +33,6 @@ __main:
  LD R0
  STD -2
  SSP
- PUSHB
- PUSHS
- POPB
- STD 8
- SBP
- POPB
- PUSHD
- STL R0
- STD globalv::8
- PUSHD
- STD globalv::0
- PUSHD
- CALL testar
- LD R0
- STD -2
- SSP
- PUSHB
- PUSHS
- POPB
- STD 8
- SBP
- POPB
- PUSHD
  STL R0
  STD -2
  SSP
@@ -69,16 +46,24 @@ testar:
 
  PUSH R0
 
- STD 0::8
- LD R2
- STD 0
+ STD 5
+ ABP
+ PUSHD
+ STD 4
+ ABP
+ STD 0x80
+ LD R1
+ POPD
+ AND R1
+ JZ @+7
+ ED
+ STD 2
+ JP @+5
+ ED
+ STD 1
  JP __testar_end
 
 __testar_end:
- LD R0
- STD 4
- SBW
- STL R0
 
  POP R0
 
@@ -87,4 +72,4 @@ __testar_end:
 
 __end:
 
-The file 'auto.hex' was compiled successfully with 310 bytes!
+The file 'auto.hex' was compiled successfully with 257 bytes!

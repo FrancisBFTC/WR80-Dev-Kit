@@ -1,7 +1,7 @@
 //include "..\..\..\Libraries\SYS8\WRX\iosys.w"
 
-word testar(auto word p){
-	return 0;
+byte testar(auto word p){
+	return *p;
 }
 
 word globalv = 100;

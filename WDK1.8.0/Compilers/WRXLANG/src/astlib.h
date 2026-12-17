@@ -3840,6 +3840,7 @@ int gen_io_pointer(AST *node, bool is_assign, int rx){
      bool isLocalAddr = false;
      bool isLocalParam = false;
      bool word_prev = false;
+     bool isAutoParam = false;
      int offset = 0;
      int var = -1;
      bool previous_word_decl = word_decl;
@@ -3879,7 +3880,7 @@ int gen_io_pointer(AST *node, bool is_assign, int rx){
         isParam = scope_var->var[var].scope == PARAM;
         isWord = scope_var->var[var].type == TYPE_WORD;
         isLocalParam = isParam && scope_var->var[var].param_mode == PARAM_SCOPE_LOCAL;
-        //isGlobalParam = isParam && scope_var->var[var].param_mode == PARAM_SCOPE_GLOBAL && isWord;
+        isAutoParam = isParam && scope_var->var[var].param_mode == PARAM_SCOPE_AUTO;
                 
         word_prev = word_decl;
 		word_decl = isWord;
@@ -3925,7 +3926,8 @@ int gen_io_pointer(AST *node, bool is_assign, int rx){
             	isGlobal = scope_var->var[idx].scope == GLOBAL;
 	            isParam = scope_var->var[idx].scope == PARAM || scope_var->var[idx].scopeval == PARAM;
 	            isWord = scope_var->var[idx].type == TYPE_WORD; 
-				//isGlobalParam = isParam && scope_var->var[idx].param_mode == PARAM_SCOPE_GLOBAL && isWord;
+				
+				
 	            isLocalAddr = isLocalAddr && !isGlobal;
 	            word_prev = word_decl;
 	            word_attr = word_decl;
@@ -4036,6 +4038,56 @@ int gen_io_pointer(AST *node, bool is_assign, int rx){
 	
 	force_byte_index = previous_force_byte_index;
 	
+	// -------------------------------------------------
+	// AUTO: identifica se o endereço recebido é GLOBAL
+	// ou LOCAL através do bit 7 do byte alto.
+	// -------------------------------------------------
+	
+	if(isAutoParam){
+	
+		EMIT_CODE(" STD 0x80\r\n");
+		EMIT_CODE(" LD R%d\r\n", rx + 1);
+		
+	    // Recupera o byte alto do endereço.
+	    // gen(node->right) já colocou esse byte na pilha.
+		EMIT_CODE(" POPD\r\n");
+	
+	    // Testa o marcador de endereço LOCAL.
+	    EMIT_CODE(" AND R%d\r\n", rx + 1);
+	
+	    // Bit 7 = 0: endereço GLOBAL.
+	    EMIT_CODE(" JZ @+7\r\n");
+	
+	    // -------------------------------------------------
+	    // Caminho LOCAL
+	    // -------------------------------------------------
+	
+	    EMIT_CODE(" ED\r\n");
+	    EMIT_CODE(" STD 2\r\n");
+	
+	    // Pula o caminho GLOBAL.
+	    EMIT_CODE(" JP @+5\r\n");
+	
+	    // -------------------------------------------------
+	    // Caminho GLOBAL
+	    // -------------------------------------------------
+	
+	    EMIT_CODE(" ED\r\n");
+	    EMIT_CODE(" STD 1\r\n");
+	
+	    // Restaura o contexto do gerador.
+	    word_decl = previous_word_decl;
+	
+	    if(is_assign)
+	        word_attr = previous_word_attr;
+	    else
+	        word_attr = (pointer_read_width == 2);
+	
+	    pointer_read_width = previous_pointer_read_width;
+	
+	    return 1;
+	}
+
    	 if((isGlobal || isWord) && !isLocalAddr){
    	 	//save_lresult();
          
@@ -6149,74 +6201,6 @@ int gen_stmt(Stmt *s) {
 			    EMIT_CODE(" JP while_begin_%d\r\n", loop_begin_label);
 			    break;
 			}
-
-			/*
-	        case STMT_DECL: {
-	        	
-				// Optimization Point
-				// -----------------------------------------------------
-				pointer_read_width = 1;
-				expression_width = WIDTH_BYTE;
-				
-				word_attr = false;	// NEW
-				word_decl = false;
-				int eval_result = 0;
-	        	st = true;
-				int var_index = find_vars(s->ident);
-				
-	        	if(var_index != -1){
-	        		if(scope_var->var[var_index].scope == GLOBAL){
-	        			if(s->expr)
-							eval_result = eval(s->expr, &st);
-						if(!st)	eval_result = 0;		
-					}
-				}
-				// -----------------------------------------------------
-					
-				if(var_index != -1){
-					NodeType type = (s->expr) ? s->expr->type : NODE_NUM;
-					if(scope_var->var[var_index].scope == GLOBAL){
-						if(type != NODE_STRING){
-							char* vtype = (s->vtype == TYPE_BYTE) ? "DB" : "DW";
-						    EMIT_DATA("%s:\r\n %s %d\r\n", s->ident, vtype, eval_result);
-						}else{
-							//char* vtype = (s->vtype == TYPE_BYTE) ? "DB" : "DW";
-						    EMIT_DATA("%s:\r\n DB \"%s\",0\r\n", s->ident, s->expr->ident);
-						}
-					}else if (scope_var->var[var_index].scope == LOCAL){
-						has_ssp = true;
-						if(type != NODE_STRING){
-							EMIT_CODE(" STD %d\r\n SSP\r\n", s->vtype);
-							current_scope->allocs += s->vtype;
-						}else{
-							int size_str = strlen(s->expr->ident);
-							EMIT_CODE(" STD %d\r\n SSP\r\n", size_str+1);
-							int i = 0;
-							for(; i < size_str; i++){
-								EMIT_CODE(" STD '%c'\r\n LD R2\r\n", s->expr->ident[i]);
-								EMIT_CODE(" STD %d\r\n SBW\r\n", (i+1));
-							}
-							EMIT_CODE(" CDR\r\n LD R2\r\n");
-							EMIT_CODE(" STD %d\r\n SBW\r\n", (i+1));
-							current_scope->allocs += (size_str+1);
-						}
-					}
-				
-				    // inicialização
-				    if(type != NODE_STRING){
-				    	if (s->expr && !st || s->expr && scope_var->var[var_index].scope == LOCAL) {
-					        AST assign_node;
-					        assign_node.type = NODE_ASSIGN;
-					        assign_node.left = new_ident(s->ident);
-					        assign_node.right = s->expr;
-					        if(!gen(&assign_node, false, 0)) return 0;
-				    	}
-					}
-				}
-			    break;
-			}
-			*/
-			
 			
 			case STMT_DECL: {
 			
