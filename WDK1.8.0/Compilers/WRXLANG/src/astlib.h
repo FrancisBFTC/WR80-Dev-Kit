@@ -3341,19 +3341,52 @@ void write_param_word_dynamic(int offset_rx, int high_rx){
 	EMIT_CODE(" SBW\r\n");
 }
 
+// Salva o BP atual e ativa o frame do chamador.
+void enter_caller_frame(){
+
+    EMIT_CODE(" PUSHB\r\n");
+
+    EMIT_CODE(" STD 1\r\n");
+    EMIT_CODE(" ABP\r\n");
+    EMIT_CODE(" PUSHD\r\n");
+
+    EMIT_CODE(" CDR\r\n");
+    EMIT_CODE(" ABP\r\n");
+    EMIT_CODE(" PUSHD\r\n");
+
+    EMIT_CODE(" POPB\r\n");
+}
+
+// Restaura o BP da função atual.
+void leave_caller_frame(){
+
+    EMIT_CODE(" POPB\r\n");
+}
+
+int write_local_caller_pointer(int offset_rx, bool isWord, int high_rx){
+    // Ativa temporariamente o frame do chamador.
+    enter_caller_frame();
+
+    // Escreve usando o offset positivo do chamador.
+    if(isWord)
+        write_param_word_dynamic(offset_rx, high_rx);
+    else
+        write_param_byte_dynamic(offset_rx);
+
+    // Restaura o frame da função atual.
+    leave_caller_frame();
+
+    return 1;	
+}
+
 int write_local_param_pointer(int param_offset, bool isWord, int rx){
 
     // Seleciona registradores temporários.
     // R2 é reservado para o valor utilizado por SBW.
     int offset_rx = rx + 1;
-
-    if(offset_rx == 2)
-        offset_rx++;
-
+    if(offset_rx == 2)	offset_rx++;
     int high_rx = offset_rx + 1;
-
-    if(high_rx == 2)
-        high_rx++;
+    if(high_rx == 2)	high_rx++;
 
     if(offset_rx > 7 || (isWord && high_rx > 7)){
         set_error(ERR_UNEXPECTED_TOKEN);
@@ -3372,33 +3405,8 @@ int write_local_param_pointer(int param_offset, bool isWord, int rx){
     EMIT_CODE(" STD %d\r\n", param_offset);
     EMIT_CODE(" ABP\r\n");
     EMIT_CODE(" LD R%d\r\n", offset_rx);
-
-    // Salva o BP da função atual.
-    EMIT_CODE(" PUSHB\r\n");
-
-    // Recupera o BP do chamador (byte alto).
-    EMIT_CODE(" STD 1\r\n");
-    EMIT_CODE(" ABP\r\n");
-    EMIT_CODE(" PUSHD\r\n");
-
-    // Recupera o BP do chamador (byte baixo).
-    EMIT_CODE(" CDR\r\n");
-    EMIT_CODE(" ABP\r\n");
-    EMIT_CODE(" PUSHD\r\n");
-
-    // BP passa a apontar para o frame do chamador.
-    EMIT_CODE(" POPB\r\n");
-
-    // Escreve usando o offset positivo do chamador.
-    if(isWord)
-        write_param_word_dynamic(offset_rx, high_rx);
-    else
-        write_param_byte_dynamic(offset_rx);
-
-    // Restaura o BP da função atual.
-    EMIT_CODE(" POPB\r\n");
-
-    return 1;
+    
+	return write_local_caller_pointer(offset_rx, isWord, high_rx);
 }
 
 // Escreve byte local na atribuição
@@ -3480,24 +3488,107 @@ void read_local_pointer_word(int rx){
     EMIT_CODE(" SBP\r\n");
 }
 
+// -------------------------------------------------
+// Leitura através de ponteiros
+// -------------------------------------------------
+
+void read_global_pointer(bool isWord){
+
+    write_address_opt();
+
+    if(isWord)
+        read_global_word();
+    else
+        read_global_byte();
+}
+
+
+void read_local_pointer(bool isWord, int rx){
+
+    if(isWord)
+        read_local_pointer_word(rx);
+    else
+        read_local_pointer_byte();
+}
+
+
+// -------------------------------------------------
+// Escrita através de ponteiros
+// -------------------------------------------------
+
+void write_global_pointer(bool isWord){
+
+    write_address();
+
+    if(isWord)
+        write_global_word();
+    else
+        write_global_byte();
+}
+
+
+void write_local_pointer(bool isWord){
+
+    if(isWord)
+        write_local_word_assign();
+    else
+        write_local_byte_assign();
+}
+
+
+// Lê BYTE ou WORD de uma variável LOCAL
+// pertencente ao frame do chamador.
+//
+// Pré-condição:
+//   offset_rx contém o offset da variável no frame externo.
+//
+// Resultado:
+//   BYTE: resultado em DR.
+//   WORD: byte alto na pilha e byte baixo em DR.
+//
+// O BP original é restaurado ao final.
+void read_local_caller_pointer(int offset_rx, bool isWord, int rx){
+
+    // Ativa temporariamente o frame do chamador.
+    enter_caller_frame();
+
+    // Recupera o offset da variável externa.
+    EMIT_CODE(" STL R%d\r\n", offset_rx);
+
+    if(isWord){
+
+        // Lê WORD: byte alto na pilha e baixo em DR.
+        read_local_pointer_word(rx);
+
+        // Preserva o resultado enquanto restaura BP.
+        EMIT_CODE(" LD R%d\r\n", rx + 2);
+        EMIT_CODE(" POP R%d\r\n", rx + 3);
+
+        leave_caller_frame();
+
+        EMIT_CODE(" STL R%d\r\n", rx + 2);
+
+        // Recoloca o byte alto na pilha.
+        EMIT_CODE(" PUSH R%d\r\n", rx + 3);
+
+    }else{
+
+        // Lê BYTE.
+        read_local_pointer_byte();
+
+        // Preserva o resultado enquanto restaura BP.
+        EMIT_CODE(" LD R%d\r\n", rx + 2);
+
+        leave_caller_frame();
+
+        EMIT_CODE(" STL R%d\r\n", rx + 2);
+    }
+}
+
 
 void read_param_pointer_byte(){
 	EMIT_CODE(" ABP\r\n");
 }
-
-/*
-void read_param_pointer_word(int rx){
-	EMIT_CODE(" LD R%d\r\n", ++rx);
-	rx_idc_config(rx);
-	EMIT_CODE(" INCR\r\n");
-	EMIT_CODE(" ABP\r\n");
-	EMIT_CODE(" PUSHD\r\n");
-	EMIT_CODE(" DECR\r\n");
-	EMIT_CODE(" STL R%d\r\n", rx--);
-	EMIT_CODE(" ABP\r\n");
-}
-*/
-
 
 void read_param_pointer_word(int rx){
 
@@ -3674,11 +3765,7 @@ int gen_io_write(AST *node, bool is_assign, int rx){
 			   node->left->right &&
 			   node->left->right->type == NODE_IDENT){
 			
-			    int ok = write_local_param_pointer(
-			        scope_var->var[pointer_var].addr,
-			        target_word,
-			        rx
-			    );
+			    int ok = write_local_param_pointer(scope_var->var[pointer_var].addr, target_word, rx);
 			
 			    pointer_read_width = previous_pointer_read_width;
 			    expression_width = previous_expression_width;
@@ -3745,18 +3832,16 @@ int gen_io_write(AST *node, bool is_assign, int rx){
         }else{
         	// Se não for identificador (Pode ser expressão, número, etc)
         	bool is_pointer = node->left->type == NODE_POINTER;
+        	bool writeWord = isWord && (word_attr || target_word);
 			save_lresult();
-			//if(isGlobal || is_pointer){
+			
 			if(isGlobal || (is_pointer && (!isLocalAddr || isParam))){ // PROVISORY
-            	write_address();
-				(isWord && (word_attr || target_word))		? write_global_word()
-                             				: write_global_byte();
+            	write_global_pointer(writeWord);
             }else if(isParam)
 				(isWord && (word_attr || target_word))		? write_param_word_assign()
 							 				: write_param_byte_assign();
 			else{
-            	(isWord && (word_attr || target_word))		? write_local_word_assign()
-            				 				: write_local_byte_assign();
+            	write_local_pointer(writeWord);
             }
         }
 	}
@@ -3956,50 +4041,8 @@ int gen_io_pointer(AST *node, bool is_assign, int rx){
         // Preserva o offset enquanto BP é temporariamente alterado.
         EMIT_CODE(" LD R%d\r\n", rx + 1);
 
-        // Salva BP interno.
-        EMIT_CODE(" PUSHB\r\n");
-
-        // Recupera BP externo (byte alto).
-        EMIT_CODE(" STD 1\r\n");
-        EMIT_CODE(" ABP\r\n");
-        EMIT_CODE(" PUSHD\r\n");
-
-        // Recupera BP externo (byte baixo).
-        EMIT_CODE(" CDR\r\n");
-        EMIT_CODE(" ABP\r\n");
-        EMIT_CODE(" PUSHD\r\n");
-
-        // BP passa a apontar para o frame externo.
-        EMIT_CODE(" POPB\r\n");
-
-        // Recupera o offset da variável externa.
-        EMIT_CODE(" STL R%d\r\n", rx + 1);
-
-        if(pointer_read_width == 2){
-
-            // Lê WORD: byte alto na pilha e baixo em DR.
-            read_local_pointer_word(rx);
-
-            // Preserva o resultado enquanto restaura BP.
-            EMIT_CODE(" LD R%d\r\n", rx + 2);
-            EMIT_CODE(" POP R%d\r\n", rx + 3);
-            EMIT_CODE(" POPB\r\n");
-
-            EMIT_CODE(" STL R%d\r\n", rx + 2);
-
-            // Recoloca os bytes do resultado na pilha.
-            EMIT_CODE(" PUSH R%d\r\n", rx + 3);
-
-        }else{
-
-            // Lê BYTE.
-            read_local_pointer_byte();
-
-            // Preserva o resultado enquanto restaura BP.
-            EMIT_CODE(" LD R%d\r\n", rx + 2);
-            EMIT_CODE(" POPB\r\n");
-            EMIT_CODE(" STL R%d\r\n", rx + 2);
-        }
+        // Executa a leitura no frame do chamador.
+		read_local_caller_pointer(rx + 1, pointer_read_width == 2, rx);
 
         // Restaura o contexto do gerador.
         word_decl = previous_word_decl;
@@ -4089,16 +4132,8 @@ int gen_io_pointer(AST *node, bool is_assign, int rx){
 	}
 
    	 if((isGlobal || isWord) && !isLocalAddr){
-   	 	//save_lresult();
-         
-         if(!is_assign){
-         	write_address_opt();
-         	(pointer_read_width == 2) 			? read_global_word()
-         										: read_global_byte();	
-		 }
-         										
-        //printf("var: %s\ncall_context: %d\n", scope_var->var[var].name, indirect_call_context);
-         						
+         if(!is_assign)
+        	read_global_pointer(pointer_read_width == 2);
      }else if(isParam){
 	    if(isLocalAddr){
 	
@@ -4112,11 +4147,8 @@ int gen_io_pointer(AST *node, bool is_assign, int rx){
 	    }
 	}else{
 		if(isLocalAddr){
-			// PROVISORY
-			if(!is_assign){
-				(pointer_read_width == 2)	? read_local_pointer_word(rx)
-     									: read_local_pointer_byte();	
-			}
+			if(!is_assign)
+        		read_local_pointer(pointer_read_width == 2, rx);
 			isLocalAddr = false;
 		}else{
 			read_local_pointer_byte();	
@@ -5218,13 +5250,6 @@ int gen_incdec_pointer(AST *node, bool is_assign, int rx){
 	    
 	bool isLocalParam = info.isParam && !info.isGlobalParam;
 	
-	/*
-	if((info.isParam && !info.isGlobalParam) ||
-	   (!isGlobalTarget && !isLocalVector)){
-	    set_error(ERR_UNEXPECTED_TOKEN);
-	    return 0;
-	}
-	*/
 	if(!isLocalParam && !isGlobalTarget && !isLocalVector){
 	    set_error(ERR_UNEXPECTED_TOKEN);
 	    return 0;

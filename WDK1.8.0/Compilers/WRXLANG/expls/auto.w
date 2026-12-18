@@ -1,7 +1,7 @@
 //include "..\..\..\Libraries\SYS8\WRX\iosys.w"
 
 byte testar(auto word p){
-	return *p;
+	*p;
 }
 
 word globalv = 100;
