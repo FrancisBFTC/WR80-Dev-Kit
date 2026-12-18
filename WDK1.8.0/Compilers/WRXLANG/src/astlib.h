@@ -243,6 +243,7 @@ typedef struct {
     // Vetores
     int array_size;
     bool is_array;
+    bool is_string;
 } Symbol;
 
 
@@ -586,6 +587,7 @@ bool add_var(char *name, VarType type, ScopeType scope, int addr) {
     current_scope->var[i].addr = addr;
     current_scope->var[i].array_size = 1;
     current_scope->var[i].is_array = false;
+    current_scope->var[i].is_string = false;
     current_scope->var[i].param_mode = PARAM_SCOPE_GLOBAL;
     current_scope->vars++;
     
@@ -1076,43 +1078,16 @@ AST *parse_primary() {
 					}else if(arg->type == NODE_STRING){
 					    arg_size = TYPE_WORD;
 					}else if(arg->type == NODE_ADDRESS){
-							/*
-						    arg_size = (i < func->param_count &&
-						                func->param_modes[i] == PARAM_SCOPE_LOCAL)
-						                    ? TYPE_BYTE
-						                    : TYPE_WORD;
-						
-						    // Infere o tipo do conteúdo apontado.
-						    // UPDATED
-						    if(i < func->param_count &&
-						       (//func->param_modes[i] == PARAM_SCOPE_AUTO ||
-							   	func->param_modes[i] == PARAM_SCOPE_GLOBAL ||
-						        func->param_modes[i] == PARAM_SCOPE_LOCAL) &&
-						       func->pointee_types[i] == 0 &&
-						       arg->right &&
-						       arg->right->type == NODE_IDENT &&
-						       arg->right->ident){
-						
-						        int pointee_var = find_vars(arg->right->ident);
-						
-						        if(pointee_var != -1){
-						            func->pointee_types[i] =
-						                scope_var->var[pointee_var].type;
-						        }
-						    }
-						    */
-						    
-						    // AUTO_CHANGED
-						    
-						    //arg_size = TYPE_WORD;
 						    arg_size = (i < func->param_count && func->param_modes[i] == PARAM_SCOPE_LOCAL)
 						                    ? TYPE_BYTE
 						                    : TYPE_WORD;
-
-							// Infere o tipo apontado somente para parâmetros AUTO.
+							
+							// Infere o tipo do conteúdo apontado.
 							if(i < func->param_count &&
-							   func->param_modes[i] == PARAM_SCOPE_AUTO &&
-							   func->param_types[i] == TYPE_WORD &&
+							   (func->param_modes[i] == PARAM_SCOPE_GLOBAL ||
+							    func->param_modes[i] == PARAM_SCOPE_LOCAL ||
+							    (func->param_modes[i] == PARAM_SCOPE_AUTO &&
+							     func->param_types[i] == TYPE_WORD)) &&
 							   func->pointee_types[i] == 0 &&
 							   arg->right &&
 							   arg->right->type == NODE_IDENT &&
@@ -1120,18 +1095,32 @@ AST *parse_primary() {
 							
 							    int pointee_var = find_vars(arg->right->ident);
 							
-							    if(pointee_var != -1 &&
-							       !scope_var->var[pointee_var].is_array &&
-							       (scope_var->var[pointee_var].scope == GLOBAL ||
-							        scope_var->var[pointee_var].scope == LOCAL)){
+							    if(pointee_var != -1){
 							
-							        //func->pointee_types[i] = scope_var->var[pointee_var].type;
-							        //AUTO_CHANGED
-							        if(func->pointee_types[i] == 0){
-									    func->pointee_types[i] = scope_var->var[pointee_var].type;
-									}
+							        // Mantém as restrições específicas do AUTO.
+							        if(func->param_modes[i] == PARAM_SCOPE_AUTO){
+							
+							            if(!scope_var->var[pointee_var].is_array &&
+							               (scope_var->var[pointee_var].scope == GLOBAL ||
+							                scope_var->var[pointee_var].scope == LOCAL)){
+							
+							                //func->pointee_types[i] = scope_var->var[pointee_var].type;
+							                func->pointee_types[i] = scope_var->var[pointee_var].is_string
+        															? TYPE_BYTE
+        															: scope_var->var[pointee_var].type;
+							            }
+							
+							        }else{
+							
+							            // Mantém o comportamento anterior de GLOBAL e LOCAL.
+							            //func->pointee_types[i] = scope_var->var[pointee_var].type;
+							            func->pointee_types[i] = scope_var->var[pointee_var].is_string
+        															? TYPE_BYTE
+        															: scope_var->var[pointee_var].type;
+							        }
 							    }
 							}
+							
 						}else if(
 							arg->type == NODE_POINTER || ((arg->type >= NODE_ADD && arg->type <= NODE_SHT_RIGHT) ||
 	                		arg->type == NODE_OR || arg->type == NODE_AND || arg->type == NODE_MOD ||
@@ -1969,6 +1958,8 @@ Stmt* parse_declaration() {
                 set_error(ERR_EXPECT_EXPR);
                 return NULL;
             }
+        
+        	current_scope->var[var].is_string = (s->expr->type == NODE_STRING);
         }
     }
     else if(is_array && infer_array_size) {

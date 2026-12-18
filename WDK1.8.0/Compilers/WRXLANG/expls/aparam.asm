@@ -1,3 +1,7 @@
+ JP __main
+
+number:
+ DW 255
 
 __main:
  PUSHB
@@ -23,7 +27,7 @@ __main:
  SBW
  STD 2
  PUSHD
- CALL incrementar
+ CALL increment_local
  LD R0
  STD -1
  SSP
@@ -41,11 +45,11 @@ __main:
  STD 3
  SBP
  PUSHD
- JP @+19
- DB "RESULTADO: %wu\n",0
- STD (@-17) >> 8
+ JP @+18
+ DB "RESULT 1: %wu\n",0
+ STD (@-16) >> 8
  PUSHD
- STD (@-20) & 0xFF
+ STD (@-19) & 0xFF
  PUSHD
  CALL print
  LD R0
@@ -55,6 +59,45 @@ __main:
  STD -2
  SSP
 endif_38:
+ STD number::8
+ PUSHD
+ STD number::0
+ PUSHD
+ CALL increment_global
+ LD R0
+ STD -2
+ SSP
+ PUSHB
+ PUSHS
+ POPB
+ STD 8
+ SBP
+ POPB
+ PUSHD
+ STL R0
+ STD number::8
+ OUT P0
+ STD number::0
+ OUT P1
+ STD 0x01
+ IDC
+ INCR
+ IN P2
+ PUSHD
+ DECR
+ IN P2
+ PUSHD
+ JP @+18
+ DB "RESULT 2: %wu\n",0
+ STD (@-16) >> 8
+ PUSHD
+ STD (@-19) & 0xFF
+ PUSHD
+ CALL print
+ LD R0
+ STD -4
+ SSP
+ STL R0
  JP __end
 
 print_char:
@@ -1414,7 +1457,7 @@ __print_end:
  POPB
  RET
 
-incrementar:
+increment_local:
  PUSHB
  PUSHS
  POPB
@@ -1491,7 +1534,67 @@ incrementar:
  STL R2
  POPD
 
-__incrementar_end:
+__increment_local_end:
+ LD R0
+ STD 4
+ SBW
+ STL R0
+
+ POP R0
+
+ POPB
+ RET
+
+increment_global:
+ PUSHB
+ PUSHS
+ POPB
+
+ PUSH R0
+
+ STD 5
+ ABP
+ PUSHD
+ STD 4
+ ABP
+ OUT P1
+ POPD
+ OUT P0
+ STD 0x01
+ IDC
+ INCR
+ IN P2
+ PUSHD
+ DECR
+ IN P2
+ LD R0
+ POP R1
+ STL R1
+ PUSHD
+ STL R0
+ PUSHD
+ STD 0x48
+ IDC
+ INCR
+ STL R1
+ PUSHD
+ STL R0
+ PUSHD
+ STD 0x01
+ IDC
+ POPD
+ OUT P2
+ INCR
+ POPD
+ OUT P2
+ POP R0
+ POP R1
+ STL R1
+ PUSHD
+ STL R0
+ POPD
+
+__increment_global_end:
  LD R0
  STD 4
  SBW
@@ -1642,4 +1745,4 @@ _wrx_div:
 
 __end:
 
-The file 'aparam.hex' was compiled successfully with 6486 bytes!
+The file 'aparam.hex' was compiled successfully with 6886 bytes!
