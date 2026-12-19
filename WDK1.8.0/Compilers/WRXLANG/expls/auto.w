@@ -1,5 +1,3 @@
-//include "..\..\..\Libraries\SYS8\WRX\iosys.w"
-
 byte testar(auto word p){
 	*p;
 }
@@ -11,5 +9,4 @@ if(1){
 
     testar(&localv);
     testar(&globalv);
-	//print("Val: %wu\n", localv);
 }
