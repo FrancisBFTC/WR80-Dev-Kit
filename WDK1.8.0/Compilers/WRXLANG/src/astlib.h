@@ -216,6 +216,11 @@ typedef enum {
     PARAM
 } ScopeType;
 
+typedef struct {
+    int global_label;
+    int end_label;
+} AutoDispatchLabels;
+
 typedef struct AST {
     NodeType type;
     int value;          // usado se NODE_NUM
@@ -3617,6 +3622,7 @@ int gen_io_write(AST *node, bool is_assign, int rx){
     int offset = 0;
     int pointer_var = -1;
 	bool isLocalParam = false;
+	bool isAutoParam = false;
 		
 	word_decl = false;
 	word_attr = false;
@@ -3633,6 +3639,7 @@ int gen_io_write(AST *node, bool is_assign, int rx){
 	}
 	
 	// Elemento de vetor.
+	/*
 	else if(node->left->type == NODE_POINTER){
 
 	    if(node->left->value == TYPE_WORD)
@@ -3649,6 +3656,33 @@ int gen_io_write(AST *node, bool is_assign, int rx){
 	                node->left->right->ident
 	            ) == TYPE_WORD;
 	    }
+	}
+	*/
+	
+	// Elemento de vetor ou acesso por ponteiro.
+	else if(node->left->type == NODE_POINTER){
+	
+	    int pointee_type = 0;
+	
+	    if(node->left->right &&
+	       node->left->right->type == NODE_IDENT){
+	
+	        pointee_type = get_param_pointee_type(
+	            node->left->right->ident
+	        );
+	    }
+	
+	    if(pointee_type == TYPE_WORD)
+	        target_word = true;
+	
+	    else if(pointee_type == TYPE_BYTE)
+	        target_word = false;
+	
+	    else if(node->left->value == TYPE_WORD)
+	        target_word = true;
+	
+	    else if(node->left->value == TYPE_BYTE)
+	        target_word = false;
 	}
 
 	ExprWidth previous_expression_width = expression_width;
@@ -3730,8 +3764,11 @@ int gen_io_write(AST *node, bool is_assign, int rx){
 				isLocalParam =	scope_var->var[idx].scope == PARAM &&
 				    			scope_var->var[idx].param_mode == PARAM_SCOPE_LOCAL;
 				
-				if(isLocalParam && node->left->type == NODE_POINTER)
-				    target_word = rhs_width == WIDTH_WORD;
+				isAutoParam = 	scope_var->var[idx].scope == PARAM &&
+              					scope_var->var[idx].param_mode == PARAM_SCOPE_AUTO;
+				
+				//if(isLocalParam && node->left->type == NODE_POINTER)
+				//    target_word = rhs_width == WIDTH_WORD;
     
 	            word_decl = isWord;
 	            offset = (isParam) ? -scope_var->var[idx].addr : scope_var->var[idx].addr;
@@ -3770,7 +3807,12 @@ int gen_io_write(AST *node, bool is_assign, int rx){
 			    expression_width = WIDTH_WORD;
 			
 			gen(node->left, true, rx);
-				
+			
+			if(isAutoParam){
+			    pointer_read_width = previous_pointer_read_width;
+			    expression_width = previous_expression_width;
+			    return 1;
+			}
         }
         
         if(var != -1){
@@ -3908,6 +3950,82 @@ int gen_io_read(AST *node, bool is_assign){
     
 	return 1;
 }
+
+int gen_auto_dispatch_begin(int high_rx, int mask_rx, AutoDispatchLabels *labels){
+    if(!labels || high_rx < 0 || high_rx > 7 ||
+       mask_rx < 0 || mask_rx > 7 || high_rx == mask_rx){
+        set_error(ERR_UNEXPECTED_TOKEN);
+        return 0;
+    }
+
+    labels->global_label = label_count++;
+    labels->end_label = label_count++;
+
+    // Prepara a máscara 0x80.
+    EMIT_CODE(" STD 0x80\r\n");
+    EMIT_CODE(" LD R%d\r\n", mask_rx);
+
+    // Recupera o byte alto do endereço.
+    EMIT_CODE(" STL R%d\r\n", high_rx);
+
+    // Testa o bit 7.
+    EMIT_CODE(" AND R%d\r\n", mask_rx);
+
+    // Bit 7 = 0: GLOBAL.
+    // Bit 7 = 1: LOCAL.
+    EMIT_CODE(" JZ auto_global_%d\r\n", labels->global_label);
+
+    return 1;
+}
+
+void gen_auto_dispatch_local_end(AutoDispatchLabels labels){
+    // LOCAL já foi executado.
+    // Pula o caminho GLOBAL.
+    EMIT_CODE(" JP auto_end_%d\r\n", labels.end_label);
+    EMIT_CODE("auto_global_%d:\r\n", labels.global_label);
+}
+
+
+void gen_auto_dispatch_end(AutoDispatchLabels labels){
+    EMIT_CODE("auto_end_%d:\r\n", labels.end_label);
+}
+
+
+int gen_auto_dispatch_begin_stack(int low_rx, int high_rx, int mask_rx, AutoDispatchLabels *labels){
+    
+	if(!labels || low_rx < 0 || low_rx > 7 || high_rx < 0 || high_rx > 7 ||
+       mask_rx < 0 || mask_rx > 7 || low_rx == high_rx || low_rx == mask_rx ||
+       high_rx == mask_rx){
+       	
+        set_error(ERR_UNEXPECTED_TOKEN);
+        return 0;
+    }
+
+    labels->global_label = label_count++;
+    labels->end_label = label_count++;
+
+    // Preserva o byte baixo do endereço.
+    EMIT_CODE(" LD R%d\r\n", low_rx);
+
+    // Recupera o byte alto da pilha.
+    EMIT_CODE(" POPD\r\n");
+    EMIT_CODE(" LD R%d\r\n", high_rx);
+
+    // Prepara a máscara 0x80.
+    EMIT_CODE(" STD 0x80\r\n");
+    EMIT_CODE(" LD R%d\r\n", mask_rx);
+
+    // Testa o bit 7 do byte alto.
+    EMIT_CODE(" STL R%d\r\n", high_rx);
+    EMIT_CODE(" AND R%d\r\n", mask_rx);
+
+    // Bit 7 = 0: GLOBAL.
+    // Bit 7 = 1: LOCAL.
+    EMIT_CODE(" JZ auto_global_%d\r\n", labels->global_label);
+
+    return 1;
+}
+
 
 int gen_io_pointer(AST *node, bool is_assign, int rx){
      bool isGlobal = false;
@@ -4077,8 +4195,10 @@ int gen_io_pointer(AST *node, bool is_assign, int rx){
 	// ou LOCAL através do bit 7 do byte alto.
 	// -------------------------------------------------
 	
+	/*
 	if(isAutoParam){
 	
+		// ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 		EMIT_CODE(" STD 0x80\r\n");
 		EMIT_CODE(" LD R%d\r\n", rx + 1);
 		
@@ -4108,6 +4228,194 @@ int gen_io_pointer(AST *node, bool is_assign, int rx){
 	
 	    EMIT_CODE(" ED\r\n");
 	    EMIT_CODE(" STD 1\r\n");
+	    // ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+		
+		// Simula byte alto 0x80 em R0.
+		EMIT_CODE(" STD 0x80\r\n");
+		EMIT_CODE(" LD R0\r\n");
+		
+		AutoDispatchLabels dispatch;
+		
+		gen_auto_dispatch_begin(R0, R1, &dispatch);
+		
+		EMIT_CODE(" ED\r\n");
+		// Marcador LOCAL.
+		EMIT_CODE(" STD 2\r\n");
+		
+		gen_auto_dispatch_local_end(dispatch);
+		
+		EMIT_CODE(" ED\r\n");
+		// Marcador GLOBAL.
+		EMIT_CODE(" STD 1\r\n");
+		
+		gen_auto_dispatch_end(dispatch);
+	    
+		// Restaura o contexto do gerador.
+	    word_decl = previous_word_decl;
+	
+	    if(is_assign)
+	        word_attr = previous_word_attr;
+	    else
+	        word_attr = (pointer_read_width == 2);
+	
+	    pointer_read_width = previous_pointer_read_width;
+	
+	    return 1;
+	}
+	*/
+	
+	/*
+	if(isAutoParam){
+	
+	    // Nesta etapa implementamos somente leitura.
+	    if(is_assign){
+	        set_error(ERR_IMCOMPATIBLE_TYPE);
+	        return 0;
+	    }
+	
+	    int low_rx  = rx + 1;
+	    int high_rx = rx + 2;
+	    int mask_rx = rx + 3;
+	
+	    if(mask_rx > 7){
+	        set_error(ERR_UNEXPECTED_TOKEN);
+	        return 0;
+	    }
+	
+	    AutoDispatchLabels dispatch;
+	
+	    if(!gen_auto_dispatch_begin_stack(low_rx, high_rx, mask_rx, &dispatch)){
+	        return 0;
+	    }
+	
+	    // -------------------------------------------------
+	    // CAMINHO LOCAL
+	    // -------------------------------------------------
+	
+	    // Recupera o offset da variável local.
+	    EMIT_CODE(" STL R%d\r\n", low_rx);
+	
+	    // Lê no frame do chamador.
+	    read_local_caller_pointer(low_rx, pointer_read_width == 2, rx);
+	
+	    gen_auto_dispatch_local_end(dispatch);
+	
+	    // -------------------------------------------------
+	    // CAMINHO GLOBAL
+	    // -------------------------------------------------
+	
+	    // Reconstrói o endereço:
+	    // byte baixo em DR e byte alto na pilha.
+	    EMIT_CODE(" STL R%d\r\n", low_rx);
+	    EMIT_CODE(" PUSH R%d\r\n", high_rx);
+	
+	    // Lê através do endereço global.
+	    read_global_pointer(pointer_read_width == 2);
+	
+	    gen_auto_dispatch_end(dispatch);
+	
+	    // Restaura o contexto do gerador.
+	    word_decl = previous_word_decl;
+	
+	    if(is_assign)
+	        word_attr = previous_word_attr;
+	    else
+	        word_attr = (pointer_read_width == 2);
+	
+	    pointer_read_width = previous_pointer_read_width;
+	
+	    return 1;
+	}
+	*/
+	
+	if(isAutoParam){
+	
+	    int low_rx  = rx + 1;
+	    int high_rx = rx + 2;
+	    int mask_rx = rx + 3;
+	
+	    if(mask_rx > 7){
+	        set_error(ERR_UNEXPECTED_TOKEN);
+	        return 0;
+	    }
+	
+	    AutoDispatchLabels dispatch;
+	
+	    if(!gen_auto_dispatch_begin_stack(low_rx, high_rx, mask_rx, &dispatch)){
+	        return 0;
+	    }
+	
+	    // -------------------------------------------------
+	    // ESCRITA AUTO
+	    // -------------------------------------------------
+	
+	    if(is_assign){
+	
+	        // =============================================
+	        // CAMINHO LOCAL
+	        // =============================================
+	
+	        if(pointer_read_width == 2){
+
+			    // Recupera o byte baixo do valor.
+			    EMIT_CODE(" POPD\r\n");
+			    EMIT_CODE(" LD R2\r\n");
+			
+			    // Recupera o byte alto do valor.
+			    // R3 está livre após o despacho.
+			    EMIT_CODE(" POPD\r\n");
+			    EMIT_CODE(" LD R%d\r\n", mask_rx);
+			
+			}else{
+	
+	            // Recupera o BYTE a ser escrito.
+	            EMIT_CODE(" POPD\r\n");
+	            EMIT_CODE(" LD R2\r\n");
+	        }
+	
+	        // Escreve no frame do chamador.
+	        write_local_caller_pointer(low_rx, pointer_read_width == 2, mask_rx);
+	        gen_auto_dispatch_local_end(dispatch);
+	
+	        // =============================================
+	        // CAMINHO GLOBAL
+	        // =============================================
+	
+	        // Reconstrói o endereço global.
+	        EMIT_CODE(" STL R%d\r\n", low_rx);
+	        EMIT_CODE(" OUT P1\r\n");
+	
+	        EMIT_CODE(" STL R%d\r\n", high_rx);
+	        EMIT_CODE(" OUT P0\r\n");
+	
+	        // Escreve o conteúdo.
+	        if(pointer_read_width == 2)
+	            write_global_word();
+	        else
+	            write_global_byte();
+	
+	        gen_auto_dispatch_end(dispatch);
+	
+	    }else{
+	
+	        // =============================================
+	        // LEITURA AUTO (já validada anteriormente)
+	        // =============================================
+	
+	        // CAMINHO LOCAL
+	        EMIT_CODE(" STL R%d\r\n", low_rx);
+	
+	        read_local_caller_pointer(low_rx, pointer_read_width == 2, rx);
+	        gen_auto_dispatch_local_end(dispatch);
+	
+	        // CAMINHO GLOBAL
+	        EMIT_CODE(" STL R%d\r\n", low_rx);
+	        EMIT_CODE(" PUSH R%d\r\n", high_rx);
+	
+	        read_global_pointer(pointer_read_width == 2);
+	
+	        gen_auto_dispatch_end(dispatch);
+	    }
 	
 	    // Restaura o contexto do gerador.
 	    word_decl = previous_word_decl;
