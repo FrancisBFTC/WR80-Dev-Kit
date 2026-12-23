@@ -3628,14 +3628,17 @@ int gen_io_write(AST *node, bool is_assign, int rx){
 	word_attr = false;
 	
 	bool target_word = false;
+	bool target_width_known = false;
 	
 	// Variável escalar.
 	if(node->left->type == NODE_IDENT && node->left->ident){
 	
 	    int target_var = find_vars(node->left->ident);
 	
-	    if(target_var != -1)
-	        target_word = scope_var->var[target_var].type == TYPE_WORD;
+	    if(target_var != -1){
+	    	target_word = scope_var->var[target_var].type == TYPE_WORD;
+			target_width_known = true;
+		}
 	}
 	
 	// Elemento de vetor.
@@ -3672,17 +3675,22 @@ int gen_io_write(AST *node, bool is_assign, int rx){
 	        );
 	    }
 	
-	    if(pointee_type == TYPE_WORD)
-	        target_word = true;
-	
-	    else if(pointee_type == TYPE_BYTE)
-	        target_word = false;
-	
-	    else if(node->left->value == TYPE_WORD)
-	        target_word = true;
-	
-	    else if(node->left->value == TYPE_BYTE)
-	        target_word = false;
+	    if(pointee_type == TYPE_WORD){
+	    	target_word = true;
+	    	target_width_known = true;
+		}
+	    else if(pointee_type == TYPE_BYTE){
+	    	target_word = false;
+	    	target_width_known = true;
+		}
+	    else if(node->left->value == TYPE_WORD){
+	    	target_word = true;
+	    	target_width_known = true;
+		}
+	    else if(node->left->value == TYPE_BYTE){
+	    	target_word = false;	
+	    	target_width_known = true;
+		}
 	}
 
 	ExprWidth previous_expression_width = expression_width;
@@ -3696,9 +3704,17 @@ int gen_io_write(AST *node, bool is_assign, int rx){
 
 	// Propaga a largura do destino para os ponteiros
 	// existentes dentro da expressão.
+	/*
 	infer_pointer_reads(
 	    node->right,
 	    target_word ? WIDTH_WORD : rhs_width
+	);
+	*/
+	infer_pointer_reads(
+	    node->right,
+	    target_width_known
+	        ? (target_word ? WIDTH_WORD : WIDTH_BYTE)
+	        : rhs_width
 	);
 	
 	// Recalcula depois da inferência dos ponteiros.
@@ -4044,6 +4060,7 @@ int gen_io_pointer(AST *node, bool is_assign, int rx){
 
 	AST *write_address_node = NULL;
 	
+	/*
 	// O acesso indexado determina sua própria largura.
 	if(node->value == TYPE_BYTE)
 	    pointer_read_width = 1;
@@ -4051,6 +4068,8 @@ int gen_io_pointer(AST *node, bool is_assign, int rx){
 	    pointer_read_width = 2;
      
     int access_pointer_width = pointer_read_width;
+	*/
+	
 	ExprWidth previous_expression_width = expression_width;
 	
 	bool force_word_array_byte_index = 	node->value == TYPE_WORD && node->right &&
@@ -4130,6 +4149,18 @@ int gen_io_pointer(AST *node, bool is_assign, int rx){
 			}
      }
    	
+   	// O acesso indexado determina sua própria largura,
+	// exceto para AUTO, cuja largura vem da inferência externa.
+	if(!isAutoParam){
+	
+	    if(node->value == TYPE_BYTE)
+	        pointer_read_width = 1;
+	    else if(node->value == TYPE_WORD)
+	        pointer_read_width = 2;
+	}
+	
+	int access_pointer_width = pointer_read_width;
+
    	force_byte_index = previous_force_byte_index || force_word_array_byte_index;
         
     // Acesso a variável local pertencente ao chamador.
@@ -5984,6 +6015,124 @@ int gen_incdec_global_vector(bool isWord, bool isPostfix, bool isIncrement, int 
     return 1;
 }
 
+
+int gen_incdec_auto_pointer(AST *target, bool isWord, bool isPostfix, bool isIncrement, int rx){
+    GenContext previous_context = save_gen_context();
+
+    int low_rx  = rx + 1;
+    int high_rx = rx + 2;
+    int mask_rx = rx + 3;
+
+    if(mask_rx > 7){
+        set_error(ERR_UNEXPECTED_TOKEN);
+        restore_gen_context(previous_context);
+        return 0;
+    }
+
+    // Valida os registradores necessários pelos helpers.
+    int local_regs[3];
+    int local_reg_count = 0;
+
+    for(int r = low_rx; r <= 7 && local_reg_count < 3; r++){
+        if(r != 2)
+            local_regs[local_reg_count++] = r;
+    }
+
+    int global_high_rx = rx == 1 ? rx + 2 : rx + 1;
+
+    if(isWord && (local_reg_count < 3 || global_high_rx > 7)){
+        set_error(ERR_UNEXPECTED_TOKEN);
+        restore_gen_context(previous_context);
+        return 0;
+    }
+
+    // O endereço recebido pelo AUTO é sempre WORD.
+    expression_width = WIDTH_WORD;
+    pointer_read_width = 2;
+    word_decl = true;
+    word_attr = true;
+
+    // Calcula o endereço do parâmetro AUTO.
+    if(!gen(target->right, false, rx)){
+        restore_gen_context(previous_context);
+        return 0;
+    }
+
+    AutoDispatchLabels dispatch;
+
+    if(!gen_auto_dispatch_begin_stack(low_rx, high_rx, mask_rx, &dispatch)){
+        restore_gen_context(previous_context);
+        return 0;
+    }
+
+    // =================================================
+    // CAMINHO LOCAL
+    // =================================================
+
+    // Entra no frame da função chamadora.
+    enter_caller_frame();
+
+    int address_rx = low_rx == 2 ? low_rx + 1 : low_rx;
+
+    // O helper local utiliza o endereço em address_rx.
+    if(address_rx != low_rx){
+        EMIT_CODE(" STL R%d\r\n", low_rx);
+        EMIT_CODE(" LD R%d\r\n", address_rx);
+    }
+
+    EMIT_CODE(" STL R%d\r\n", address_rx);
+
+    // Reutiliza integralmente o incremento/decremento LOCAL.
+    if(!gen_incdec_local_vector(isWord, isPostfix, isIncrement, low_rx)){
+        leave_caller_frame();
+        restore_gen_context(previous_context);
+        return 0;
+    }
+
+    if(isWord){
+
+        // O helper deixou o byte alto na pilha.
+        // Retira-o temporariamente para restaurar o BP.
+        EMIT_CODE(" POPD\r\n");
+
+        leave_caller_frame();
+
+        // Recupera o resultado WORD:
+        // byte alto na pilha e byte baixo em DR.
+        EMIT_CODE(" STL R%d\r\n", local_regs[2]);
+        EMIT_CODE(" PUSHD\r\n");
+        EMIT_CODE(" STL R%d\r\n", local_regs[1]);
+
+    }else{
+        leave_caller_frame();
+    }
+
+    gen_auto_dispatch_local_end(dispatch);
+
+    // =================================================
+    // CAMINHO GLOBAL
+    // =================================================
+
+    // Restaura o endereço global em P0:P1.
+    EMIT_CODE(" STL R%d\r\n", low_rx);
+    EMIT_CODE(" OUT P1\r\n");
+
+    EMIT_CODE(" STL R%d\r\n", high_rx);
+    EMIT_CODE(" OUT P0\r\n");
+
+    // Reutiliza integralmente o incremento/decremento GLOBAL.
+    if(!gen_incdec_global_vector(isWord, isPostfix, isIncrement, rx)){
+        restore_gen_context(previous_context);
+        return 0;
+    }
+
+    gen_auto_dispatch_end(dispatch);
+
+    restore_gen_context(previous_context);
+
+    return 1;
+}
+
 int gen_incdec_pointer(AST *node, bool is_assign, int rx){
 
     AST *target = node->left;
@@ -6000,12 +6149,27 @@ int gen_incdec_pointer(AST *node, bool is_assign, int rx){
 	    return 0;
 	}
 	
+	/*
 	bool isGlobalTarget = info.isGlobal || info.isGlobalParam;
 	bool isLocalVector = !isGlobalTarget && !info.isParam && info.isLocalAddr;
-	    
 	bool isLocalParam = info.isParam && !info.isGlobalParam;
+	*/
 	
-	if(!isLocalParam && !isGlobalTarget && !isLocalVector){
+	// ________________
+	bool isGlobalTarget = info.isGlobal || info.isGlobalParam;
+	bool isLocalVector = !isGlobalTarget && !info.isParam && info.isLocalAddr;
+	
+	int param_var = -1;
+	
+	if(target->right && target->right->type == NODE_IDENT && target->right->ident){
+	    param_var = find_vars(target->right->ident);
+	}
+	
+	bool isAutoParam = info.isParam && param_var != -1 && scope_var->var[param_var].param_mode == PARAM_SCOPE_AUTO;
+	bool isLocalParam = info.isParam && !info.isGlobalParam && !isAutoParam;
+    // __________________
+    
+	if(!isLocalParam && !isGlobalTarget && !isLocalVector && !isAutoParam){
 	    set_error(ERR_UNEXPECTED_TOKEN);
 	    return 0;
 	}
@@ -6019,6 +6183,10 @@ int gen_incdec_pointer(AST *node, bool is_assign, int rx){
 	bool isWord = target->value == TYPE_WORD || (target->value != TYPE_BYTE && pointee_type == TYPE_WORD);
     bool isPostfix = node->value == 0;
     bool isIncrement = node->type == NODE_INC;
+	
+	if(isAutoParam){
+	    return gen_incdec_auto_pointer(target, isWord, isPostfix, isIncrement, rx);	
+	}
 
 	if(isLocalParam){
 		return (isWord)	? gen_incdec_local_param_word(target, isPostfix, isIncrement, rx)
