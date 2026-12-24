@@ -10,7 +10,7 @@ __main:
 
  PUSH R0
  STD 0x01
- JZ endif_40
+ JZ endif_44
  STD 2
  SSP
  STD 0x01
@@ -43,7 +43,7 @@ __main:
  STL R0
  STD -2
  SSP
-endif_40:
+endif_44:
  JP __end
 
 print_char:
@@ -113,7 +113,7 @@ while_begin_0:
  PUSHD
  STD 3
  SBP
- JZ @+11
+ JZ @+14
  LD R1
  STD 0x49
  IDC
@@ -1478,32 +1478,64 @@ auto_end_39:
  PUSHD
  STD 4
  ABP
+ LD R1
+ POPD
+ LD R2
+ STD 0x80
+ LD R3
+ STL R2
+ AND R3
+ JZ auto_global_40
+ STL R1
+ PUSHB
+ STD 1
+ ABP
+ PUSHD
+ CDR
+ ABP
+ PUSHD
+ POPB
+ STL R1
+ SBP
+ LD R2
+ POPB
+ STL R2
+ JP auto_end_41
+auto_global_40:
+ STL R1
+ PUSH R2
  OUT P1
  POPD
  OUT P0
  IN P2
+auto_end_41:
  LD R2
  STD 3
  SBW
+ STD 0x80
+ PUSHD
+ STD 0x00
+ LD R0
+ STD 5
+ ABP
+ PUSHD
+ STD 4
+ ABP
+ AND R0
+ LD R0
+ POPD
+ POP R1
+ AND R1
+ PUSHD
+ STL R0
+ POP R1
+ OR R1
+ JZ else_42
  STD 2
  SBP
  PUSHD
- JP @+13
- DB "LOW = %d\n",0
- STD (@-11) >> 8
- PUSHD
- STD (@-14) & 0xFF
- PUSHD
- CALL print
- LD R0
- STD -3
- SSP
- STL R0
- STD 3
- SBP
- PUSHD
  JP @+14
- DB "HIGH = %d\n",0
+ DB "HIGH = %x\n",0
  STD (@-12) >> 8
  PUSHD
  STD (@-15) & 0xFF
@@ -1513,6 +1545,51 @@ auto_end_39:
  STD -3
  SSP
  STL R0
+ STD 3
+ SBP
+ PUSHD
+ JP @+13
+ DB "LOW = %x\n",0
+ STD (@-11) >> 8
+ PUSHD
+ STD (@-14) & 0xFF
+ PUSHD
+ CALL print
+ LD R0
+ STD -3
+ SSP
+ STL R0
+ JP endif_43
+else_42:
+ STD 3
+ SBP
+ PUSHD
+ JP @+14
+ DB "HIGH = %x\n",0
+ STD (@-12) >> 8
+ PUSHD
+ STD (@-15) & 0xFF
+ PUSHD
+ CALL print
+ LD R0
+ STD -3
+ SSP
+ STL R0
+ STD 2
+ SBP
+ PUSHD
+ JP @+13
+ DB "LOW = %x\n",0
+ STD (@-11) >> 8
+ PUSHD
+ STD (@-14) & 0xFF
+ PUSHD
+ CALL print
+ LD R0
+ STD -3
+ SSP
+ STL R0
+endif_43:
 
 __testar_end:
  LD R0
@@ -1667,4 +1744,4 @@ _wrx_div:
 
 __end:
 
-The file 'err.hex' was compiled successfully with 6636 bytes!
+The file 'err.hex' was compiled successfully with 6998 bytes!

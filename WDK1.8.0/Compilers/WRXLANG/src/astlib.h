@@ -2874,7 +2874,7 @@ void gen_shift(AST *node, bool is_assign, int rx, int type){
 	    	else
 	    		EMIT_CODE(" JC @-14\r\n");
 		}else{
-			EMIT_CODE(" JZ @+11\r\n");
+			EMIT_CODE(" JZ @+14\r\n");
 	    	EMIT_CODE(" LD R%d\r\n", rx++);
 	    	rx_idc_config(rx - 1);
 	    	EMIT_CODE(" DECR\r\n");
@@ -3611,7 +3611,33 @@ void save_lresult(){
 	EMIT_CODE(" PUSHD\r\n");
 }
 
-//int extra_arg = 0;
+static AST *find_pointer_base_ident(AST *expr){
+
+    if(!expr)
+        return NULL;
+	
+	if(expr->type == NODE_NUM)
+        return NULL;
+        
+    if(expr->type == NODE_IDENT)
+        return expr;
+
+    // Ponteiro e endereço utilizam o operando direito.
+    if(expr->type == NODE_POINTER || expr->type == NODE_ADDRESS)
+        return find_pointer_base_ident(expr->right);
+
+    // Incremento e decremento utilizam o operando esquerdo.
+    if(expr->type == NODE_INC || expr->type == NODE_DEC)
+        return find_pointer_base_ident(expr->left);
+
+    // Operadores binários: procura primeiro na esquerda.
+    AST *result = find_pointer_base_ident(expr->left);
+
+    if(result)
+        return result;
+
+    return find_pointer_base_ident(expr->right);
+}
 
 int gen_io_write(AST *node, bool is_assign, int rx){
     bool isGlobal = false;
@@ -3641,30 +3667,10 @@ int gen_io_write(AST *node, bool is_assign, int rx){
 		}
 	}
 	
-	// Elemento de vetor.
-	/*
-	else if(node->left->type == NODE_POINTER){
-
-	    if(node->left->value == TYPE_WORD)
-	        target_word = true;
-	
-	    else if(node->left->value == TYPE_BYTE)
-	        target_word = false;
-	
-	    else if(node->left->right &&
-	            node->left->right->type == NODE_IDENT){
-	
-	        target_word =
-	            get_param_pointee_type(
-	                node->left->right->ident
-	            ) == TYPE_WORD;
-	    }
-	}
-	*/
-	
 	// Elemento de vetor ou acesso por ponteiro.
 	else if(node->left->type == NODE_POINTER){
-	
+		
+		/*
 	    int pointee_type = 0;
 	
 	    if(node->left->right &&
@@ -3674,6 +3680,13 @@ int gen_io_write(AST *node, bool is_assign, int rx){
 	            node->left->right->ident
 	        );
 	    }
+	    */
+	    int pointee_type = 0;
+
+		AST *base_ident = find_pointer_base_ident(node->left->right);
+		
+		if(base_ident && base_ident->ident)
+		    pointee_type = get_param_pointee_type(base_ident->ident);
 	
 	    if(pointee_type == TYPE_WORD){
 	    	target_word = true;
@@ -4138,6 +4151,7 @@ int gen_io_pointer(AST *node, bool is_assign, int rx){
             	}
             	isGlobal = scope_var->var[idx].scope == GLOBAL;
 	            isParam = scope_var->var[idx].scope == PARAM || scope_var->var[idx].scopeval == PARAM;
+	            isAutoParam = isParam && scope_var->var[idx].param_mode == PARAM_SCOPE_AUTO;
 	            isWord = scope_var->var[idx].type == TYPE_WORD; 
 				
 				
@@ -4995,6 +5009,7 @@ ExprWidth infer_node_width(AST *node){
 		        return WIDTH_WORD;
 			
 			// Tipo propagado pelo parâmetro.
+			/*
 		    if(node->right &&
 		       node->right->type == NODE_IDENT &&
 		       node->right->ident){
@@ -5008,6 +5023,19 @@ ExprWidth infer_node_width(AST *node){
 		        if(pointee_type == TYPE_BYTE)
 		            return WIDTH_BYTE;
 		    }
+		    */
+		    AST *base_ident = find_pointer_base_ident(node->right);
+
+			if(base_ident && base_ident->ident){
+			
+			    int pointee_type = get_param_pointee_type(base_ident->ident);
+			
+			    if(pointee_type == TYPE_WORD)
+			        return WIDTH_WORD;
+			
+			    if(pointee_type == TYPE_BYTE)
+			        return WIDTH_BYTE;
+			}
     
 		    // Ponteiros convencionais continuam utilizando
 		    // o contexto de leitura existente.
@@ -6159,11 +6187,18 @@ int gen_incdec_pointer(AST *node, bool is_assign, int rx){
 	bool isGlobalTarget = info.isGlobal || info.isGlobalParam;
 	bool isLocalVector = !isGlobalTarget && !info.isParam && info.isLocalAddr;
 	
+	/*
 	int param_var = -1;
 	
 	if(target->right && target->right->type == NODE_IDENT && target->right->ident){
 	    param_var = find_vars(target->right->ident);
 	}
+	*/
+	int param_var = -1;
+	AST *base_ident = find_pointer_base_ident(target->right);
+	
+	if(base_ident && base_ident->ident)
+	    param_var = find_vars(base_ident->ident);
 	
 	bool isAutoParam = info.isParam && param_var != -1 && scope_var->var[param_var].param_mode == PARAM_SCOPE_AUTO;
 	bool isLocalParam = info.isParam && !info.isGlobalParam && !isAutoParam;
@@ -6174,11 +6209,17 @@ int gen_incdec_pointer(AST *node, bool is_assign, int rx){
 	    return 0;
 	}
 
+	/*
     int pointee_type = 0;
 
 	if(target->value != TYPE_BYTE && target->value != TYPE_WORD && target->right && target->right->type == NODE_IDENT){
 		pointee_type = get_param_pointee_type(target->right->ident);
 	}
+	*/
+	int pointee_type = 0;
+
+	if(target->value != TYPE_BYTE && target->value != TYPE_WORD && base_ident && base_ident->ident)
+	    pointee_type = get_param_pointee_type(base_ident->ident);
 	
 	bool isWord = target->value == TYPE_WORD || (target->value != TYPE_BYTE && pointee_type == TYPE_WORD);
     bool isPostfix = node->value == 0;
