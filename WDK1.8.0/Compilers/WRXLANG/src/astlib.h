@@ -1200,7 +1200,7 @@ AST *parse_primary() {
 		
 		    // WORD utiliza índice multiplicado por dois.
 		    AST *offset = index;
-		
+			
 		    if(element_type == TYPE_WORD) {
 		        offset = new_op(
 		            NODE_SHT_LEFT,
@@ -1924,9 +1924,8 @@ Stmt* parse_function() {
 			}
 			
 			if((explicit_global && ptype != TYPE_WORD && !is_array) ||
-			   (param_mode == PARAM_SCOPE_LOCAL &&
-			    ptype != TYPE_BYTE && !is_array) ||
-			   (param_mode == PARAM_SCOPE_AUTO && ptype != TYPE_WORD)){
+			   (param_mode == PARAM_SCOPE_LOCAL && ptype != TYPE_BYTE && !is_array) ||
+			   (param_mode == PARAM_SCOPE_AUTO && ptype != TYPE_WORD && !is_array)){
 			    set_error(ERR_IMCOMPATIBLE_TYPE);
 			    return NULL;
 			}
@@ -3894,6 +3893,7 @@ int gen_io_pointer(AST *node, bool is_assign, int rx){
 	 bool previous_word_attr = word_attr;
 	 int previous_pointer_read_width = pointer_read_width;
 	 bool previous_force_byte_index = force_byte_index;
+	 bool isAutoArrayParam = false;
 	
 	AST *write_address_node = NULL;
 	
@@ -3974,6 +3974,7 @@ int gen_io_pointer(AST *node, bool is_assign, int rx){
 			    
 	            isParam = scope_var->var[idx].scope == PARAM || scope_var->var[idx].scopeval == PARAM;
 	            isAutoParam = isParam && scope_var->var[idx].param_mode == PARAM_SCOPE_AUTO;
+	            isAutoArrayParam = isAutoParam && scope_var->var[idx].is_array;
 	            isWord = scope_var->var[idx].type == TYPE_WORD; 
 				isLocalParam = isParam && scope_var->var[idx].param_mode == PARAM_SCOPE_LOCAL;
 				
@@ -3989,13 +3990,8 @@ int gen_io_pointer(AST *node, bool is_assign, int rx){
     
    	// O acesso indexado determina sua própria largura,
 	// exceto para AUTO, cuja largura vem da inferência externa.
-	if(!isAutoParam){
-	
-	    if(node->value == TYPE_BYTE)
-	        pointer_read_width = 1;
-	    else if(node->value == TYPE_WORD)
-	        pointer_read_width = 2;
-	}
+	if(!isAutoParam || isAutoArrayParam)
+		pointer_read_width = node->value;
 	
 	int access_pointer_width = pointer_read_width;
 
@@ -4299,7 +4295,7 @@ int gen_io_address(AST *node, bool is_assign, int rx){
 			
 			//read_local_address(offset);
 			// AUTO_CHANGED
-			if(current_param_mode == PARAM_SCOPE_AUTO && !scope_var->var[var].is_array){
+			if(current_param_mode == PARAM_SCOPE_AUTO){
 			    read_local_auto_address(offset);
 			}else{
 			    read_local_address(offset);
@@ -4477,10 +4473,8 @@ int gen_functions_call(AST *node, bool is_assign, int rx){
 		
 		    int var = find_vars(arg->right->ident);
 		
-		    if(var == -1 ||
-		       !scope_var->var[var].is_array ||
-		       scope_var->var[var].type !=
-		           functab[function_idx].param_types[i]){
+		    if(var == -1 || !scope_var->var[var].is_array ||
+		       scope_var->var[var].type != functab[function_idx].param_types[i]){
 		
 		        set_error(ERR_IMCOMPATIBLE_TYPE);
 		        return 0;
@@ -4546,7 +4540,7 @@ int gen_functions_call(AST *node, bool is_assign, int rx){
 		
 		
 		// AUTO_CHANGED
-		if(param_mode == PARAM_SCOPE_AUTO){
+		if(param_mode == PARAM_SCOPE_AUTO && !param_is_array){
 		
 		    AST *arg = node->args[i];
 		
@@ -4571,9 +4565,7 @@ int gen_functions_call(AST *node, bool is_assign, int rx){
 		
 		    int var = find_vars(arg->right->ident);
 		
-		    if(var == -1 ||
-		       scope_var->var[var].is_array ||
-		       (scope_var->var[var].scope != GLOBAL &&
+		    if(var == -1 || (scope_var->var[var].scope != GLOBAL &&
 		        scope_var->var[var].scope != LOCAL)){
 		
 		        set_error(ERR_IMCOMPATIBLE_TYPE);
