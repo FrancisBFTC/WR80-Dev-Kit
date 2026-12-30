@@ -431,6 +431,10 @@ typedef struct {
     VarType pointee_types[MAX_PARAMS];
     ParamScopeMode param_modes[MAX_PARAMS];
     bool explicit_globals[MAX_PARAMS];
+    
+    // NOVO: informações dos parâmetros vetoriais.
+    bool param_is_array[MAX_PARAMS];
+    int param_sizes[MAX_PARAMS];
 } Function;
 
 #define MAX_FUNCTIONS 64
@@ -470,24 +474,10 @@ void replace_buffer(char *buffer, const char *old_str, const char *new_str) {
     }
 }
 
-/*
-bool add_function(const char *name, VarType type, int param_count) {
-    if (find_function(name) != -1) {
-        printf("[error] function '%s' already exists\n", name);
-        return false;
-    }
-
-    strcpy(functab[funccount].name, name);
-    functab[funccount].ret_type = type;
-    functab[funccount].param_count = param_count;
-    funccount++;
-    return true;
-}
-*/
-
-// CHANGE
-
-bool add_function(const char *name, VarType type, int param_count, const VarType *param_types, const ParamScopeMode *param_modes, const bool *explicit_globals) {
+bool add_function(const char *name, VarType type, int param_count, 
+				const VarType *param_types, const ParamScopeMode *param_modes, 
+				const bool *explicit_globals, const bool *param_is_array, const int *param_sizes) {
+					
     if (find_function(name) != -1) {
         printf("[error] function '%s' already exists\n", name);
         return false;
@@ -510,6 +500,8 @@ bool add_function(const char *name, VarType type, int param_count, const VarType
 	    func->param_modes[i] = param_modes[i];
 	    func->explicit_globals[i] = explicit_globals[i];
 	    func->pointee_types[i] = 0;
+	    func->param_is_array[i] = param_is_array[i];
+		func->param_sizes[i] = param_sizes[i];
 	}
 
     funccount++;
@@ -1140,13 +1132,21 @@ AST *parse_primary() {
 					}
 					
 					// TESTING FOR %W PARAMETER FOR PRINT
+					/*
 					if(param_size == TYPE_WORD && arg_size == TYPE_BYTE){
 						set_error(ERR_IMCOMPATIBLE_TYPE);
 						return NULL;
 					}
-					//else{
-					//	call->arg_bytes += arg_size;	
-					//}
+					*/
+					
+					if((i >= func->param_count || !func->param_is_array[i]) &&
+					   param_size == TYPE_WORD &&
+					   arg_size == TYPE_BYTE){
+					
+					    set_error(ERR_IMCOMPATIBLE_TYPE);
+					    return NULL;
+					}
+
 					call->arg_types = realloc(call->arg_types, sizeof(VarType) * call->arg_count);
 					call->arg_types[call->arg_count - 1] = arg_size;
 					call->arg_bytes += arg_size;
@@ -1157,45 +1157,10 @@ AST *parse_primary() {
 	
 	                if(!expect(TOK_COMMA, ERR_UNEXPECTED_TOKEN)) return NULL;
 	            }
-	        }
-	
-			// Provavelmente mudar de local
-			/*
-			if (!is_num) {
-	            int func_idx = find_function(name);
-	
-	            if (func_idx != -1) {
-	                Function *func = &functab[func_idx];
-	
-	                call->arg_bytes = 0;
-	
-	                int count = call->arg_count;
-	                if (count > func->param_count)
-	                    count = func->param_count;
-	
-	                for (int i = 0; i < count; i++) {
-	                    call->arg_bytes += func->param_types[i];
-	                }
-	            }
-        	}
-			*/				
+	        }				
         
 	        return call;
 	    }
-	
-		/*
-	    // variável normal
-	    if (find_vars(name) == -1) {
-	        if(find_function(name) == -1){
-	        	error_code = ERR_UNDECLARED_VARIABLE;
-		        error_line = t->line;
-		        --tok_pos;
-		        return NULL;
-			}
-	    }
-	
-	    return new_ident(name);
-	    */
 	    
 		// Variável normal ou acesso indexado.
 		int var = find_vars(name);
@@ -1248,14 +1213,29 @@ AST *parse_primary() {
 		    }
 		
 		    // &vetor
+		    /*
 		    AST *address = new_op(
 		        NODE_ADDRESS,
 		        NULL,
 		        new_ident(name)
 		    );
-		
-		    if(!address)
-		        return NULL;
+		    */
+		    AST *address;
+
+			if(array_scope->var[var].scope == PARAM){
+			    // O parâmetro já contém o endereço do vetor.
+			    address = new_ident(name);
+			}else{
+			    // Vetor global/local normal.
+			    address = new_op(
+			        NODE_ADDRESS,
+			        NULL,
+			        new_ident(name)
+			    );
+			}
+			
+			if(!address)
+			    return NULL;
 		
 		    // &vetor + índice
 		    AST *sum = new_op(
@@ -1665,129 +1645,9 @@ Stmt* parse_asm() {
         if (!expect(TOK_COMMA, ERR_UNEXPECTED_TOKEN))
             return NULL;
     }
-
-	/*
-	printf("\n=== LISTA ASM ===\n");
-	
-	Stmt *debug = head;
-	
-	while (debug) {
-	    printf("NODE: %p | expr: %p | text: %s | next: %p\n",
-	           (void*)debug,
-	           (void*)debug->expr,
-	           debug->expr ? debug->expr->ident : "NULL",
-	           (void*)debug->next);
-	
-	    debug = debug->next;
-	}
-	
-	printf("=================\n\n");
-	*/
+    
     return head;
 }
-
-/*
-Stmt* parse_declaration() {
-    VarType type;
-    StmtType stType = current_scope->type;
-    ScopeType scope = (stType == STMT_WHILE || stType == STMT_IF || stType == STMT_FUNCTION)
-						? LOCAL
-						: GLOBAL;
-
-    if (match(TOK_BYTE))
-        type = TYPE_BYTE;
-    else if (match(TOK_WORD))
-        type = TYPE_WORD;
-    else
-        return NULL; // segurança
-
-    // identificador obrigatório
-    Token *t = peek();
-    if (!expect(TOK_IDENT, ERR_UNEXPECTED_TOKEN))
-        return NULL;
-
-    char *name = strdup(t->text);
-    int array_size = 1;
-    bool is_array = false;
-    
-    if(match(TOK_LBRACKET)){
-    	AST *size_expr = parse_expression();
-		bool valid_size = true;
-		
-		if(!size_expr)	return NULL;
-		
-		array_size = eval(size_expr, &valid_size);
-		
-		if(!valid_size || array_size <= 0){
-			set_error(ERR_UNEXPECTED_TOKEN);
-			return NULL;
-		}
-		
-		if(!expect(TOK_RBRACKET, ERR_UNEXPECTED_TOKEN))
-			return NULL;
-			
-		is_array = true;
-	}
-	
-	int total_size = array_size * type;
-	stack_i = (scope != GLOBAL) ? stack_i + type : 0;
-	
-    // adiciona na tabela de símbolos
-    if(!add_var(name, type, scope, stack_i))	
-		return NULL;
-		
-	int var = find_local_var(name);
-	
-	current_scope->var[var].array_size = array_size;
-	current_scope->var[var].is_array = is_array;
-	
-    Stmt *s = calloc(1, sizeof(Stmt));
-    s->type = STMT_DECL;
-    s->ident = name;
-    s->vtype = type;
-    s->expr = NULL;
-    s->next = NULL;
-    s->array_size = array_size;
-	s->is_array = is_array;
-    
-    // Inicialização opcional.
-	if(match(TOK_ASSIGN)) {
-	
-	    // Vetores utilizam inicialização entre chaves.
-	    if(is_array) {
-	
-	        if(!expect(TOK_LBRACE, ERR_UNEXPECTED_TOKEN))
-	            return NULL;
-	
-	        s->expr = parse_expression();
-	
-	        if(!s->expr) {
-	            set_error(ERR_EXPECT_EXPR);
-	            return NULL;
-	        }
-	
-	        if(!expect(TOK_RBRACE, ERR_UNEXPECTED_TOKEN))
-	            return NULL;
-	
-	    }else{
-	
-	        s->expr = parse_expression();
-	
-	        if(!s->expr) {
-	            set_error(ERR_EXPECT_EXPR);
-	            return NULL;
-	        }
-	    }
-	}
-    
-	if(peek()->type != TOK_LPAREN)
-    	if (!expect(TOK_SEMI, ERR_EXPECT_SEMI))
-        	return NULL;
-
-    return s;
-}
-*/
-
 
 Stmt* parse_declaration() {
     VarType type;
@@ -2012,6 +1872,8 @@ Stmt* parse_function() {
     VarType param_types[MAX_PARAMS]; // CHANGE
     ParamScopeMode param_modes[MAX_PARAMS];
     bool param_explicit_global[MAX_PARAMS];
+    bool param_is_array[MAX_PARAMS];
+	int param_sizes[MAX_PARAMS];
     
 	enter_scope(PARSER, STMT_FUNCTION);
 	
@@ -2039,16 +1901,36 @@ Stmt* parse_function() {
 			else
 			    return NULL;
 			
+			/*
 			if((explicit_global && ptype != TYPE_WORD) ||
 			   (param_mode == PARAM_SCOPE_LOCAL  && ptype != TYPE_BYTE) ||
    			   (param_mode == PARAM_SCOPE_AUTO   && ptype != TYPE_WORD)){
 			    set_error(ERR_IMCOMPATIBLE_TYPE);
 			    return NULL;
 			}
+			*/
 
             Token *pt = peek();
             expect(TOK_IDENT, ERR_UNEXPECTED_TOKEN);
 			
+			bool is_array = false;
+			if(match(TOK_LBRACKET)){
+			
+			    is_array = true;
+			
+			    // Parâmetros vetoriais usam somente [].
+			    if(!expect(TOK_RBRACKET, ERR_UNEXPECTED_TOKEN))
+			        return NULL;
+			}
+			
+			if((explicit_global && ptype != TYPE_WORD && !is_array) ||
+			   (param_mode == PARAM_SCOPE_LOCAL &&
+			    ptype != TYPE_BYTE && !is_array) ||
+			   (param_mode == PARAM_SCOPE_AUTO && ptype != TYPE_WORD)){
+			    set_error(ERR_IMCOMPATIBLE_TYPE);
+			    return NULL;
+			}
+
 			// CHANGE
 			if (param_count >= MAX_PARAMS) {
 			    printf("[error] too many parameters in function '%s'\n", name);
@@ -2060,13 +1942,34 @@ Stmt* parse_function() {
             if(!add_var(varname, ptype, PARAM, param_i)) 
 				return NULL;
 				
+			current_scope->var[current_scope->vars - 1].is_array = is_array;
             current_scope->var[current_scope->vars - 1].param_mode = param_mode;
+			/*
 			param_types[param_count] = ptype; // CHANGE
             param_modes[param_count] = param_mode;
             param_explicit_global[param_count] = explicit_global;
             
 			param_count++;
             param_i += ptype;
+			*/
+			param_types[param_count] = ptype;
+			param_modes[param_count] = param_mode;
+			param_explicit_global[param_count] = explicit_global;
+			param_is_array[param_count] = is_array;
+			
+			// Tamanho efetivo do argumento na pilha.
+			int param_size = ptype;
+			
+			if(is_array){
+			    param_size = (param_mode == PARAM_SCOPE_LOCAL)
+			        ? TYPE_BYTE
+			        : TYPE_WORD;
+			}
+			
+			param_sizes[param_count] = param_size;
+			
+			param_count++;
+			param_i += param_size;
 
             if (match(TOK_RPAREN))
                 break;
@@ -2079,7 +1982,7 @@ Stmt* parse_function() {
     //add_function(name, ret, param_count);
     
     // CHANGE
-	if (!add_function(name, ret, param_count, param_types, param_modes, param_explicit_global))
+	if (!add_function(name, ret, param_count, param_types, param_modes, param_explicit_global, param_is_array, param_sizes))
     	return NULL;
 
     //expect(TOK_LBRACE, ERR_EXPECT_LBRACE);
@@ -2890,139 +2793,6 @@ void gen_shift(AST *node, bool is_assign, int rx, int type){
 	}
 }
 
-/*
-void gen_shift(AST *node, bool is_assign, int rx, int type){
-	
-	ExprWidth left_width = infer_eval_width(node->left);
-    ExprWidth right_width = infer_node_width(node->right);
-
-    int max_shift = (left_width == WIDTH_WORD) ? 15 : 7;
-
-    // O lado direito precisa ser BYTE.
-    if(right_width != WIDTH_BYTE){
-        set_error(ERR_IMCOMPATIBLE_TYPE);
-        return;
-    }
-
-    // Quantidade literal: verifica os limites.
-    if(node->right->type == NODE_NUM){
-        int shift = node->right->value;
-        if(shift < 0 || shift > max_shift){
-            set_error(ERR_INVALID_SHIFT_COUNT);
-            return;
-        }
-    }
-    
-    bool is_word = expression_width == WIDTH_WORD;
-    bool is_left = type == NODE_SHT_LEFT;
-    int shift = 0;
-
-    // -------------------------------------------------
-    // DESLOCAMENTO COM VALOR LITERAL
-    // -------------------------------------------------
-    if(node->right->type == NODE_NUM){
-        shift = node->right->value;
-        gen(node->left, is_assign, rx);
-
-        if(shift == 0)
-            return;
-
-        if(!is_word){
-            // BYTE: SHL/SHR aceitam literais de 0 a 7.
-            EMIT_CODE(" %s %d\r\n", math_operation[type], shift);
-            return;
-        }
-
-        // WORD: inicia sem Carry de entrada.
-        EMIT_CODE(" DC\r\n");
-
-        if(is_left){
-
-            // Primeiro desloca o byte baixo.
-            EMIT_CODE(" SHL 1\r\n");
-
-            // Depois propaga o Carry para o byte alto.
-            operate_high_part(rx, type);
-
-        }else{
-
-            // Desloca o alto e depois o baixo.
-            operate_high_part(rx, type);
-        }
-
-        return;
-    }
-
-    // -------------------------------------------------
-    // DESLOCAMENTO COM QUANTIDADE VARIÁVEL
-    // -------------------------------------------------
-
-    rx_idc_config(rx);
-
-    gen(node->left, is_assign, rx);
-
-    // Preserva o byte baixo (e o alto, se WORD).
-    EMIT_CODE(" PUSHD\r\n");
-
-    gen(node->right, is_assign, rx);
-
-    // BYTE ou WORD: zero significa nenhum deslocamento.
-    if(!is_word){
-
-        EMIT_CODE(" JZ @+9\r\n");
-        EMIT_CODE(" LD R%d\r\n", rx);
-        EMIT_CODE(" DECR\r\n");
-        EMIT_CODE(" POPD\r\n");
-        EMIT_CODE(" %s 1\r\n", math_operation[type]);
-        EMIT_CODE(" DECR\r\n");
-        EMIT_CODE(" JC @-2\r\n");
-        EMIT_CODE(" PUSHD\r\n");
-        EMIT_CODE(" POPD\r\n");
-
-        return;
-    }
-
-    // -------------------------------------------------
-    // WORD: DESLOCAMENTO BIT A BIT
-    // -------------------------------------------------
-
-    // Salta o laço se a quantidade for zero.
-    EMIT_CODE(" JZ @+16\r\n");
-
-    // Preserva a quantidade de deslocamentos.
-    EMIT_CODE(" LD R%d\r\n", rx);
-    EMIT_CODE(" DECR\r\n");
-
-    // Recupera o byte baixo.
-    EMIT_CODE(" POPD\r\n");
-
-    // Primeira operação não deve receber Carry anterior.
-    EMIT_CODE(" CDR\r\n");
-
-    if(is_left){
-
-        // Baixo primeiro.
-        EMIT_CODE(" SHL 1\r\n");
-
-        // Alto recebe o Carry do baixo.
-        operate_high_part(rx + 1, type);
-
-    }else{
-
-        // Alto primeiro, depois baixo.
-        operate_high_part(rx + 1, type);
-    }
-
-    // Continua enquanto houver deslocamentos.
-    EMIT_CODE(" DECR\r\n");
-    EMIT_CODE(" JC @-9\r\n");
-
-    // Restaura a organização da pilha.
-    EMIT_CODE(" PUSHD\r\n");
-    EMIT_CODE(" POPD\r\n");
-}
-*/
-
 void gen_word_state(int type){
 	bool is_math_condition =	type == NODE_AND_BIT ||	type == NODE_OR_BIT  ||
 				    			type == NODE_XOR_BIT || type == NODE_NOT_BIT ||
@@ -3037,35 +2807,6 @@ void gen_word_state(int type){
 		EMIT_CODE(" OR R%d\r\n", ctx.RX + 1);
 	}
 }
-
-/*
-void gen_logic(AST *node, bool is_assign, int rx, int type){
-	gen(node->right, is_assign, rx);
-	if(type != NODE_NOT){
-		if(expression_width == WIDTH_WORD)
-			gen_word_state(node->type);
-		EMIT_CODE(" JZ @+4\r\n");
-    	EMIT_CODE(" %s\r\n", cond_state[TRUE_INDEX]);
-    	EMIT_CODE(" LD R%d\r\n", rx++);
-    	gen(node->left, is_assign, rx);
-    	if(expression_width == WIDTH_WORD)
-			gen_word_state(node->type);
-    	EMIT_CODE(" JZ @+4\r\n");
-    	EMIT_CODE(" %s\r\n", cond_state[TRUE_INDEX]);
-    	EMIT_CODE(" %s R%d\r\n", math_operation[type], --rx);	
-	}else{
-		if(node->right->type != NODE_AND && node->right->type != NODE_OR)
-			gen_word_state(node->right->type);
-		
-		EMIT_CODE(" JZ @+5\r\n");
-		EMIT_CODE(" %s\r\n", cond_state[FALSE_INDEX]);
-		EMIT_CODE(" JP @+4\r\n");
-		EMIT_CODE(" %s\r\n", cond_state[TRUE_INDEX]);
-		EMIT_CODE(" LD R%d\r\n", rx);
-	}
-	ctx.RX = rx;
-}
-*/
 
 
 void gen_logic(AST *node, bool is_assign, int rx, int type){
@@ -3639,6 +3380,55 @@ static AST *find_pointer_base_ident(AST *expr){
     return find_pointer_base_ident(expr->right);
 }
 
+int write_local_array_param(AST *address_expr, bool isWord, int rx){
+    int address_rx = rx + 1;
+    int high_rx = rx + 2;
+
+    if(address_rx == 2)
+        address_rx++;
+
+    if(high_rx == 2)
+        high_rx++;
+
+    if(address_rx > 7 || (isWord && high_rx > 7)){
+        set_error(ERR_UNEXPECTED_TOKEN);
+        return 0;
+    }
+
+    // Preserva o valor que será gravado.
+    // BYTE: valor em DR.
+    // WORD: byte baixo em DR e alto na pilha.
+    EMIT_CODE(" LD R2\r\n");
+
+    if(isWord)
+        EMIT_CODE(" POP R%d\r\n", high_rx);
+
+    // O endereço do vetor LOCAL é BYTE.
+    ExprWidth old_width = expression_width;
+    bool old_word_decl = word_decl;
+
+    expression_width = WIDTH_BYTE;
+    word_decl = false;
+
+    if(!gen(address_expr, false, rx)){
+        expression_width = old_width;
+        word_decl = old_word_decl;
+        return 0;
+    }
+
+    EMIT_CODE(" LD R%d\r\n", address_rx);
+
+    expression_width = old_width;
+    word_decl = old_word_decl;
+
+    // Grava no frame do chamador.
+    return write_local_caller_pointer(
+        address_rx,
+        isWord,
+        high_rx
+    );
+}
+
 int gen_io_write(AST *node, bool is_assign, int rx){
     bool isGlobal = false;
     bool isWord = false;
@@ -3655,6 +3445,8 @@ int gen_io_write(AST *node, bool is_assign, int rx){
 	
 	bool target_word = false;
 	bool target_width_known = false;
+	bool isLocalArrayParam = false;
+	int local_array_param = -1;
 	
 	// Variável escalar.
 	if(node->left->type == NODE_IDENT && node->left->ident){
@@ -3669,18 +3461,6 @@ int gen_io_write(AST *node, bool is_assign, int rx){
 	
 	// Elemento de vetor ou acesso por ponteiro.
 	else if(node->left->type == NODE_POINTER){
-		
-		/*
-	    int pointee_type = 0;
-	
-	    if(node->left->right &&
-	       node->left->right->type == NODE_IDENT){
-	
-	        pointee_type = get_param_pointee_type(
-	            node->left->right->ident
-	        );
-	    }
-	    */
 	    int pointee_type = 0;
 
 		AST *base_ident = find_pointer_base_ident(node->left->right);
@@ -3704,6 +3484,20 @@ int gen_io_write(AST *node, bool is_assign, int rx){
 	    	target_word = false;	
 	    	target_width_known = true;
 		}
+		
+		if(base_ident && base_ident->ident){
+		    local_array_param = find_vars(base_ident->ident);
+		
+		    if(local_array_param != -1){
+		
+		        isLocalArrayParam =
+		            scope_var->var[local_array_param].scope == PARAM &&
+		            scope_var->var[local_array_param].is_array &&
+		            scope_var->var[local_array_param].param_mode ==
+		                PARAM_SCOPE_LOCAL;
+		    }
+		}
+		
 	}
 
 	ExprWidth previous_expression_width = expression_width;
@@ -3814,6 +3608,20 @@ int gen_io_write(AST *node, bool is_assign, int rx){
 			if(target_word && !is_word_shift &&
 			   infer_node_width(node->right) == WIDTH_BYTE){ // rhs_width == WIDTH_BYTE
 			    gen_zero_extend_word(ctx.RX);
+			}
+			
+			if(isLocalArrayParam){
+
+			    int ok = write_local_array_param(
+			        node->left->right,
+			        target_word,
+			        rx
+			    );
+			
+			    pointer_read_width = previous_pointer_read_width;
+			    expression_width = previous_expression_width;
+			
+			    return ok;
 			}
 			
 			// Escrita através de parâmetro LOCAL.
@@ -3941,9 +3749,25 @@ int gen_io_read(AST *node, bool is_assign){
         offset = scope_var->var[var].addr;
         
         // CHANGE
+        /*
         bool readWord = isWord && (
 		    expression_width == WIDTH_WORD || word_decl
 		);
+		*/
+		bool isArrayParam = isParam && scope_var->var[var].is_array;
+		bool isLocalArrayParam = isArrayParam && scope_var->var[var].param_mode == PARAM_SCOPE_LOCAL;
+		bool readWord;
+		
+		if(isArrayParam){
+		    // GLOBAL recebe endereço WORD.
+		    // LOCAL recebe endereço BYTE.
+		    readWord = !isLocalArrayParam;
+		}else{
+		    // Mantém a regra anterior para escalares.
+		    readWord = isWord && (
+		        expression_width == WIDTH_WORD || word_decl
+		    );
+		}
 
         if(isGlobal){
              // Identificador Global
@@ -4070,18 +3894,8 @@ int gen_io_pointer(AST *node, bool is_assign, int rx){
 	 bool previous_word_attr = word_attr;
 	 int previous_pointer_read_width = pointer_read_width;
 	 bool previous_force_byte_index = force_byte_index;
-
-	AST *write_address_node = NULL;
 	
-	/*
-	// O acesso indexado determina sua própria largura.
-	if(node->value == TYPE_BYTE)
-	    pointer_read_width = 1;
-	else if(node->value == TYPE_WORD)
-	    pointer_read_width = 2;
-     
-    int access_pointer_width = pointer_read_width;
-	*/
+	AST *write_address_node = NULL;
 	
 	ExprWidth previous_expression_width = expression_width;
 	
@@ -4149,11 +3963,19 @@ int gen_io_pointer(AST *node, bool is_assign, int rx){
 	        		printf("Error: Undeclared variable '%s'!\n", expr->ident);
 	        		return 0;          
             	}
-            	isGlobal = scope_var->var[idx].scope == GLOBAL;
+            	var = idx;
+            	//isGlobal = scope_var->var[idx].scope == GLOBAL;
+            	isGlobal = scope_var->var[idx].scope == GLOBAL ||
+			    (
+			        scope_var->var[idx].scope == PARAM &&
+			        scope_var->var[idx].is_array &&
+			        scope_var->var[idx].param_mode == PARAM_SCOPE_GLOBAL
+			    );
+			    
 	            isParam = scope_var->var[idx].scope == PARAM || scope_var->var[idx].scopeval == PARAM;
 	            isAutoParam = isParam && scope_var->var[idx].param_mode == PARAM_SCOPE_AUTO;
 	            isWord = scope_var->var[idx].type == TYPE_WORD; 
-				
+				isLocalParam = isParam && scope_var->var[idx].param_mode == PARAM_SCOPE_LOCAL;
 				
 	            isLocalAddr = isLocalAddr && !isGlobal;
 	            word_prev = word_decl;
@@ -4163,6 +3985,8 @@ int gen_io_pointer(AST *node, bool is_assign, int rx){
 			}
      }
    	
+    bool isGlobalArrayParam = var != -1 && isParam && scope_var->var[var].is_array && scope_var->var[var].param_mode == PARAM_SCOPE_GLOBAL;
+    
    	// O acesso indexado determina sua própria largura,
 	// exceto para AUTO, cuja largura vem da inferência externa.
 	if(!isAutoParam){
@@ -4176,7 +4000,60 @@ int gen_io_pointer(AST *node, bool is_assign, int rx){
 	int access_pointer_width = pointer_read_width;
 
    	force_byte_index = previous_force_byte_index || force_word_array_byte_index;
-        
+    
+	if(isLocalParam && scope_var->var[var].is_array && node->right->type != NODE_IDENT){
+	
+	    if(is_assign){
+	        set_error(ERR_IMCOMPATIBLE_TYPE);
+	        return 0;
+	    }
+	
+	    // O endereço do vetor LOCAL ocupa apenas BYTE.
+	    ExprWidth old_width = expression_width;
+	    bool old_word_decl = word_decl;
+	
+	    expression_width = WIDTH_BYTE;
+	    word_decl = false;
+	
+	    // Calcula endereço-base + índice.
+	    // A leitura do parâmetro retorna seu offset LOCAL.
+	    if(!gen(node->right, false, rx)){
+	        expression_width = old_width;
+	        word_decl = old_word_decl;
+	        return 0;
+	    }
+	
+	    int address_rx = rx + 1;
+	
+	    if(address_rx == 2)
+	        address_rx++;
+	
+	    if(address_rx > 7){
+	        set_error(ERR_UNEXPECTED_TOKEN);
+	        expression_width = old_width;
+	        word_decl = old_word_decl;
+	        return 0;
+	    }
+	
+	    EMIT_CODE(" LD R%d\r\n", address_rx);
+	
+	    // Lê o elemento no frame do chamador.
+	    read_local_caller_pointer(
+	        address_rx,
+	        pointer_read_width == 2,
+	        rx
+	    );
+	
+	    expression_width = old_width;
+	    word_decl = old_word_decl;
+	
+	    pointer_read_width = previous_pointer_read_width;
+	    word_attr = pointer_read_width == 2;
+	    force_byte_index = previous_force_byte_index;
+	
+	    return 1;
+	}
+
     // Acesso a variável local pertencente ao chamador.
     if(isLocalParam && !isLocalAddr){
 
@@ -4234,144 +4111,6 @@ int gen_io_pointer(AST *node, bool is_assign, int rx){
 	}
 	
 	force_byte_index = previous_force_byte_index;
-	
-	// -------------------------------------------------
-	// AUTO: identifica se o endereço recebido é GLOBAL
-	// ou LOCAL através do bit 7 do byte alto.
-	// -------------------------------------------------
-	
-	/*
-	if(isAutoParam){
-	
-		// ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
-		EMIT_CODE(" STD 0x80\r\n");
-		EMIT_CODE(" LD R%d\r\n", rx + 1);
-		
-	    // Recupera o byte alto do endereço.
-	    // gen(node->right) já colocou esse byte na pilha.
-		EMIT_CODE(" POPD\r\n");
-	
-	    // Testa o marcador de endereço LOCAL.
-	    EMIT_CODE(" AND R%d\r\n", rx + 1);
-	
-	    // Bit 7 = 0: endereço GLOBAL.
-	    EMIT_CODE(" JZ @+7\r\n");
-	
-	    // -------------------------------------------------
-	    // Caminho LOCAL
-	    // -------------------------------------------------
-	
-	    EMIT_CODE(" ED\r\n");
-	    EMIT_CODE(" STD 2\r\n");
-	
-	    // Pula o caminho GLOBAL.
-	    EMIT_CODE(" JP @+5\r\n");
-	
-	    // -------------------------------------------------
-	    // Caminho GLOBAL
-	    // -------------------------------------------------
-	
-	    EMIT_CODE(" ED\r\n");
-	    EMIT_CODE(" STD 1\r\n");
-	    // ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
-		
-		// Simula byte alto 0x80 em R0.
-		EMIT_CODE(" STD 0x80\r\n");
-		EMIT_CODE(" LD R0\r\n");
-		
-		AutoDispatchLabels dispatch;
-		
-		gen_auto_dispatch_begin(R0, R1, &dispatch);
-		
-		EMIT_CODE(" ED\r\n");
-		// Marcador LOCAL.
-		EMIT_CODE(" STD 2\r\n");
-		
-		gen_auto_dispatch_local_end(dispatch);
-		
-		EMIT_CODE(" ED\r\n");
-		// Marcador GLOBAL.
-		EMIT_CODE(" STD 1\r\n");
-		
-		gen_auto_dispatch_end(dispatch);
-	    
-		// Restaura o contexto do gerador.
-	    word_decl = previous_word_decl;
-	
-	    if(is_assign)
-	        word_attr = previous_word_attr;
-	    else
-	        word_attr = (pointer_read_width == 2);
-	
-	    pointer_read_width = previous_pointer_read_width;
-	
-	    return 1;
-	}
-	*/
-	
-	/*
-	if(isAutoParam){
-	
-	    // Nesta etapa implementamos somente leitura.
-	    if(is_assign){
-	        set_error(ERR_IMCOMPATIBLE_TYPE);
-	        return 0;
-	    }
-	
-	    int low_rx  = rx + 1;
-	    int high_rx = rx + 2;
-	    int mask_rx = rx + 3;
-	
-	    if(mask_rx > 7){
-	        set_error(ERR_UNEXPECTED_TOKEN);
-	        return 0;
-	    }
-	
-	    AutoDispatchLabels dispatch;
-	
-	    if(!gen_auto_dispatch_begin_stack(low_rx, high_rx, mask_rx, &dispatch)){
-	        return 0;
-	    }
-	
-	    // -------------------------------------------------
-	    // CAMINHO LOCAL
-	    // -------------------------------------------------
-	
-	    // Recupera o offset da variável local.
-	    EMIT_CODE(" STL R%d\r\n", low_rx);
-	
-	    // Lê no frame do chamador.
-	    read_local_caller_pointer(low_rx, pointer_read_width == 2, rx);
-	
-	    gen_auto_dispatch_local_end(dispatch);
-	
-	    // -------------------------------------------------
-	    // CAMINHO GLOBAL
-	    // -------------------------------------------------
-	
-	    // Reconstrói o endereço:
-	    // byte baixo em DR e byte alto na pilha.
-	    EMIT_CODE(" STL R%d\r\n", low_rx);
-	    EMIT_CODE(" PUSH R%d\r\n", high_rx);
-	
-	    // Lê através do endereço global.
-	    read_global_pointer(pointer_read_width == 2);
-	
-	    gen_auto_dispatch_end(dispatch);
-	
-	    // Restaura o contexto do gerador.
-	    word_decl = previous_word_decl;
-	
-	    if(is_assign)
-	        word_attr = previous_word_attr;
-	    else
-	        word_attr = (pointer_read_width == 2);
-	
-	    pointer_read_width = previous_pointer_read_width;
-	
-	    return 1;
-	}
-	*/
 	
 	if(isAutoParam){
 	
@@ -4475,7 +4214,7 @@ int gen_io_pointer(AST *node, bool is_assign, int rx){
 	    return 1;
 	}
 
-   	 if((isGlobal || isWord) && !isLocalAddr){
+   	 if((isGlobal || isWord || isGlobalArrayParam) && !isLocalAddr){
          if(!is_assign)
         	read_global_pointer(pointer_read_width == 2);
      }else if(isParam){
@@ -4716,47 +4455,95 @@ int gen_functions_call(AST *node, bool is_assign, int rx){
 	    int old_pointer_width = pointer_read_width;
 		
 		ParamScopeMode param_mode = PARAM_SCOPE_GLOBAL;
-
+		bool param_is_array = function_idx >= 0 && i < functab[function_idx].param_count && functab[function_idx].param_is_array[i];
+		
 		if(function_idx >= 0 && i < functab[function_idx].param_count)
 		    param_mode = functab[function_idx].param_modes[i];
 		    
-		if(param_mode == PARAM_SCOPE_GLOBAL && functab[function_idx].explicit_globals[i]){
+		// --------------------------
+		if(param_is_array){
+		
 		    AST *arg = node->args[i];
 		
-		    if(arg->type != NODE_ADDRESS || !arg->right || arg->right->type != NODE_IDENT 
-				|| !arg->right->ident){
-		        set_error(ERR_IMCOMPATIBLE_TYPE);
-		        return 0;
-		    }
-		
-		    int var = find_vars(arg->right->ident);
-		
-		    if(var == -1 || scope_var->var[var].scope != GLOBAL || scope_var->var[var].is_array){	
-		        set_error(ERR_IMCOMPATIBLE_TYPE);
-		        return 0;
-		    }
-		}
-		
-		if(param_mode == PARAM_SCOPE_LOCAL){
-		    AST *arg = node->args[i];
-		
+		    // Vetores são passados por endereço.
 		    if(arg->type != NODE_ADDRESS ||
 		       !arg->right ||
 		       arg->right->type != NODE_IDENT ||
 		       !arg->right->ident){
+		
 		        set_error(ERR_IMCOMPATIBLE_TYPE);
 		        return 0;
 		    }
 		
 		    int var = find_vars(arg->right->ident);
-
+		
 		    if(var == -1 ||
-		       scope_var->var[var].scope != LOCAL ||
-		       scope_var->var[var].is_array){
+		       !scope_var->var[var].is_array ||
+		       scope_var->var[var].type !=
+		           functab[function_idx].param_types[i]){
+		
 		        set_error(ERR_IMCOMPATIBLE_TYPE);
 		        return 0;
 		    }
+		
+		    // LOCAL precisa receber vetor LOCAL.
+		    if(param_mode == PARAM_SCOPE_LOCAL &&
+		       scope_var->var[var].scope != LOCAL){
+		
+		        set_error(ERR_IMCOMPATIBLE_TYPE);
+		        return 0;
+		    }
+		
+		    // GLOBAL explícito continua exigindo vetor GLOBAL.
+		    if(param_mode == PARAM_SCOPE_GLOBAL &&
+		       functab[function_idx].explicit_globals[i] &&
+		       scope_var->var[var].scope != GLOBAL){
+		
+		        set_error(ERR_IMCOMPATIBLE_TYPE);
+		        return 0;
+		    }
+		
+		}else{
+			if(param_mode == PARAM_SCOPE_GLOBAL && functab[function_idx].explicit_globals[i]){
+			    AST *arg = node->args[i];
+			
+			    if(arg->type != NODE_ADDRESS || !arg->right || arg->right->type != NODE_IDENT 
+					|| !arg->right->ident){
+			        set_error(ERR_IMCOMPATIBLE_TYPE);
+			        return 0;
+			    }
+			
+			    int var = find_vars(arg->right->ident);
+			
+			    if(var == -1 || scope_var->var[var].scope != GLOBAL || scope_var->var[var].is_array){	
+			        set_error(ERR_IMCOMPATIBLE_TYPE);
+			        return 0;
+			    }
+			}
+			
+			if(param_mode == PARAM_SCOPE_LOCAL){
+			    AST *arg = node->args[i];
+			
+			    if(arg->type != NODE_ADDRESS ||
+			       !arg->right ||
+			       arg->right->type != NODE_IDENT ||
+			       !arg->right->ident){
+			        set_error(ERR_IMCOMPATIBLE_TYPE);
+			        return 0;
+			    }
+			
+			    int var = find_vars(arg->right->ident);
+	
+			    if(var == -1 ||
+			       scope_var->var[var].scope != LOCAL ||
+			       scope_var->var[var].is_array){
+			        set_error(ERR_IMCOMPATIBLE_TYPE);
+			        return 0;
+			    }
+			}
+		
 		}
+		
 		
 		// AUTO_CHANGED
 		if(param_mode == PARAM_SCOPE_AUTO){
@@ -4951,7 +4738,8 @@ int get_param_pointee_type(const char *param_name){
         if(offset == scope_var->var[var].addr)
             return functab[func_idx].pointee_types[i];
 
-        offset += functab[func_idx].param_types[i];
+        //offset += functab[func_idx].param_types[i];
+        offset += functab[func_idx].param_sizes[i];
     }
 
     return 0;
