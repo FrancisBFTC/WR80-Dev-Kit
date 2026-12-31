@@ -1924,9 +1924,8 @@ Stmt* parse_function() {
 			}
 			
 			if((explicit_global && ptype != TYPE_WORD && !is_array) ||
-			   (param_mode == PARAM_SCOPE_LOCAL &&
-			    ptype != TYPE_BYTE && !is_array) ||
-			   (param_mode == PARAM_SCOPE_AUTO && ptype != TYPE_WORD)){
+			   (param_mode == PARAM_SCOPE_LOCAL && ptype != TYPE_BYTE && !is_array) ||
+			   (param_mode == PARAM_SCOPE_AUTO && ptype != TYPE_WORD && !is_array)){ // MUDANÇA_AUTO
 			    set_error(ERR_IMCOMPATIBLE_TYPE);
 			    return NULL;
 			}
@@ -3881,19 +3880,19 @@ int gen_auto_dispatch_begin_stack(int low_rx, int high_rx, int mask_rx, AutoDisp
 
 
 int gen_io_pointer(AST *node, bool is_assign, int rx){
-     bool isGlobal = false;
-     bool isWord = false;
-     bool isParam = false;
-     bool isLocalAddr = false;
-     bool isLocalParam = false;
-     bool word_prev = false;
-     bool isAutoParam = false;
-     int offset = 0;
-     int var = -1;
-     bool previous_word_decl = word_decl;
-	 bool previous_word_attr = word_attr;
-	 int previous_pointer_read_width = pointer_read_width;
-	 bool previous_force_byte_index = force_byte_index;
+    bool isGlobal = false;
+    bool isWord = false;
+    bool isParam = false;
+    bool isLocalAddr = false;
+    bool isLocalParam = false;
+    bool word_prev = false;
+    bool isAutoParam = false;
+    int offset = 0;
+    int var = -1;
+    bool previous_word_decl = word_decl;
+	bool previous_word_attr = word_attr;
+	int previous_pointer_read_width = pointer_read_width;
+	bool previous_force_byte_index = force_byte_index;
 	
 	AST *write_address_node = NULL;
 	
@@ -3986,10 +3985,11 @@ int gen_io_pointer(AST *node, bool is_assign, int rx){
      }
    	
     bool isGlobalArrayParam = var != -1 && isParam && scope_var->var[var].is_array && scope_var->var[var].param_mode == PARAM_SCOPE_GLOBAL;
+    bool isAutoArrayParam = var != -1 && isAutoParam && scope_var->var[var].is_array; // MUDANÇA_AUTO
     
    	// O acesso indexado determina sua própria largura,
 	// exceto para AUTO, cuja largura vem da inferência externa.
-	if(!isAutoParam){
+	if(!isAutoParam || isAutoArrayParam){ // MUDANÇA_AUTO
 	
 	    if(node->value == TYPE_BYTE)
 	        pointer_read_width = 1;
@@ -4297,9 +4297,8 @@ int gen_io_address(AST *node, bool is_assign, int rx){
 			)
 				offset++;
 			
-			//read_local_address(offset);
-			// AUTO_CHANGED
-			if(current_param_mode == PARAM_SCOPE_AUTO && !scope_var->var[var].is_array){
+			// AUTO_CHANGED: !scope_var->var[var].is_array
+			if(current_param_mode == PARAM_SCOPE_AUTO){ // MUDANÇA_AUTO
 			    read_local_auto_address(offset);
 			}else{
 			    read_local_address(offset);
@@ -4502,6 +4501,18 @@ int gen_functions_call(AST *node, bool is_assign, int rx){
 		        set_error(ERR_IMCOMPATIBLE_TYPE);
 		        return 0;
 		    }
+		    
+		    // MUDANÇA_AUTO
+		    // AUTO aceita somente vetores GLOBAL ou LOCAL.
+			// Não aceita encaminhamento de outro parâmetro vetorial
+			// nesta implementação.
+			if(param_mode == PARAM_SCOPE_AUTO &&
+			   scope_var->var[var].scope != GLOBAL &&
+			   scope_var->var[var].scope != LOCAL){
+			
+			    set_error(ERR_IMCOMPATIBLE_TYPE);
+			    return 0;
+			}
 		
 		}else{
 			if(param_mode == PARAM_SCOPE_GLOBAL && functab[function_idx].explicit_globals[i]){
@@ -4546,7 +4557,7 @@ int gen_functions_call(AST *node, bool is_assign, int rx){
 		
 		
 		// AUTO_CHANGED
-		if(param_mode == PARAM_SCOPE_AUTO){
+		if(param_mode == PARAM_SCOPE_AUTO && !param_is_array){ // MUDANÇA_AUTO
 		
 		    AST *arg = node->args[i];
 		
